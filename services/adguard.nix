@@ -24,7 +24,7 @@ in
     networkmanager.insertNameservers = lib.mkForce dnsServers;
   };
 
-  services.resolved.settings.Resolve = lib.mkIf cfg.enable {
+  services.resolved.settings.Resolve = lib.mkIf (cfg.enable && config.services.resolved.enable) {
     DNS = lib.mkForce dnsServers;
   };
 

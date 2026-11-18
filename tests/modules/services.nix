@@ -124,6 +124,11 @@ let
       virtualisation.libvirtd.enable = false;
     }
   ];
+  resolverDisabled = t.eval [
+    ../../services/adguard.nix
+    ../../services/resolved.nix
+    { services.resolved.enable = false; }
+  ];
   ssh = config.services.openssh.settings;
   adguard = config.services.adguardhome;
   hasUpsLine = line: builtins.elem line (t.lib.splitString "\n" config.services.apcupsd.configText);
@@ -131,7 +136,11 @@ let
   syncthingSvc = config.systemd.user.services.syncthing;
 in
 t.check "modules/services" {
-  evaluates = t.validSystem config && t.validSystem changed && t.validSystem disabled;
+  evaluates =
+    t.validSystem config
+    && t.validSystem changed
+    && t.validSystem disabled
+    && t.validSystem resolverDisabled;
   adguard-system-service =
     adguard.enable
     && !adguard.allowDHCP
@@ -322,6 +331,11 @@ t.check "modules/services" {
     && changedResolve.DNSOverTLS == "opportunistic"
     && changedResolve.DNSStubListener == "yes"
     && changed.environment.etc."resolv.conf".source == "/run/systemd/resolve/stub-resolv.conf";
+  resolver-disabled-cleans-up =
+    !resolverDisabled.services.resolved.enable
+    && resolverDisabled.services.resolved.settings.Resolve.DNS == [ ]
+    && resolverDisabled.services.resolved.settings.Resolve.FallbackDNS == [ ]
+    && resolverDisabled.services.resolved.settings.Resolve.Domains == [ ];
   samba =
     config.services.samba.enable
     && !config.services.samba.nmbd.enable

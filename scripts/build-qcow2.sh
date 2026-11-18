@@ -155,12 +155,11 @@ if ((dry_run)); then
 	exit 0
 fi
 
-build_flags=()
 if [[ -n "$output" ]]; then
-	build_flags+=(--no-out-link)
+	store_dir=$(nix-build --no-out-link "${nix_args[@]}")
+else
+	store_dir=$(nix-build "${nix_args[@]}")
 fi
-
-store_dir=$(nix-build "${build_flags[@]}" "${nix_args[@]}")
 [[ -n "$store_dir" ]] || die 'nix-build did not return a store path.'
 
 shopt -s nullglob

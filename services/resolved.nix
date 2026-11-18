@@ -24,7 +24,7 @@ in
       {
         DNSSEC = lib.mkDefault "false";
       }
-      (lib.mkIf adguard.enable {
+      (lib.mkIf (cfg.enable && adguard.enable) {
         DNS = lib.mkDefault adguard.settings.dns.bind_hosts;
         FallbackDNS = lib.mkDefault [ ];
         Domains = lib.mkDefault [ "~." ];

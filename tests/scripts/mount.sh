@@ -8,8 +8,8 @@ trap 'rm -f -- "$TEST_LOG" "$TEST_LOG.stderr"' EXIT
 
 mount() {
   printf 'mount %s\n' "$*" >>"$TEST_LOG"
-  if [[ ${FAIL_MOUNT:-} == "${@: -1}" ]]; then
-    printf 'simulated mount failure: %s\n' "${@: -1}" >&2
+  if [[ ${FAIL_MOUNT:-} == "${*: -1}" ]]; then
+    printf 'simulated mount failure: %s\n' "${*: -1}" >&2
     return 26
   fi
 }
