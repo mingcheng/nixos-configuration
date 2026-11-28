@@ -19,7 +19,6 @@
     ../../profiles/develop.nix
 
     ../../system/boot.nix
-    ../../services/fprintd.nix
 
     ./kernel.nix
     ./tuning.nix

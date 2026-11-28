@@ -17,14 +17,14 @@
 | 无线与蓝牙 | Intel Wi-Fi 6 AX201 CNVi                    | 启用 `enableRedistributableFirmware` 与 `hardware.bluetooth.enable`，由 NetworkManager 管理无线连接         |
 | 音频       | Intel cAVS（Smart Sound Technology）        | 加载 `sof-firmware`（Sound Open Firmware），配合 PipeWire / WirePlumber 提供低延迟音频                      |
 | 雷电接口   | Intel JHL6540 Thunderbolt 3                 | initrd 预加载 `thunderbolt`，启用 `intel_iommu=on` DMA 隔离与 `services.hardware.bolt` 用户态授权           |
-| 指纹识别   | Synaptics 掌托按压式指纹传感器              | 导入 [services/fprintd.nix](../../services/fprintd.nix)，支持 KDE 锁屏唤醒与终端认证，SDDM 首次登录保持密码 |
+| 指纹识别   | Synaptics 掌托按压式指纹传感器（`06cb:00bd`） | [tuning.nix](tuning.nix) 通过 udev 撤销该设备的 USB 授权；不启用 `fprintd`，登录和锁屏解锁使用密码 |
 | 固件管理   | Lenovo UEFI / Intel ME / 设备固件           | 启用 `services.fwupd.enable`，支持通过 LVFS 在线更新 BIOS 与控制器固件                                      |
 
 ## 模块组成
 
 | 文件                                                                 | 职责说明                                                                                        |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [default.nix](default.nix)                                           | 主机入口：组合 `laptop` + `develop`、`boot.nix`、`fprintd.nix`，声明 `mingcheng` 账户与可信权限 |
+| [default.nix](default.nix)                                           | 主机入口：组合 `laptop` + `develop`、`boot.nix`，声明 `mingcheng` 账户与可信权限 |
 | [kernel.nix](kernel.nix)                                             | 锁定 `linuxPackages_6_12` LTS 内核，配置 initrd 模块、内核参数、微码、图形驱动、`fwupd`、`bolt` |
 | [tuning.nix](tuning.nix)                                             | 配置电源策略（禁用冲突的 `thermald`）、`zramSwap`、内存与 F2FS 脏页写回 sysctl、Nix 构建并发度  |
 | [tests/hosts/x1-carbon-8th.nix](../../tests/hosts/x1-carbon-8th.nix) | 主机配置纯求值回归测试（内核版本、Wayland 桌面、swap/zram、电源、防火墙与代理继承等）           |
@@ -130,15 +130,6 @@ NIX_BUILD_HOST=x1-carbon-8th make check-local LOCAL_CONFIG=/etc/nixos/configurat
 
 ## 外设与常用功能备忘
 
-- **指纹识别（`fprintd`）**：
-  - [services/fprintd.nix](../../services/fprintd.nix) 配置了定制 PAM 规则：**SDDM 冷启动/注销后首次登录强制使用密码**（以正常解锁 KDE Wallet 密钥环），**Plasma 锁屏唤醒（`kde-fingerprint`）与终端 `login` 开启指纹认证**。
-  - 常用命令：
-    ```bash
-    fprintd-enroll                 # 录入当前用户指纹（需本地活跃会话管理员授权）
-    fprintd-verify                 # 测试验证已录入的指纹
-    fprintd-list mingcheng         # 查看已登记的指纹列表
-    fprintd-delete mingcheng       # 清除已登记的指纹
-    ```
 - **Thunderbolt 3 外设授权（`bolt`）**：
   - 连接雷电 3 扩展坞或高速外设时，可通过 KDE 桌面弹窗授权，或在终端执行：
     ```bash

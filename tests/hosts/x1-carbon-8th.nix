@@ -57,6 +57,12 @@ t.check "hosts/x1-carbon-8th" {
     url: builtins.elem (toString (builtins.fetchurl url)) (map toString config.networking.hostFiles)
   ) (import ../../sources.nix).hosts;
   selected-user = config.workstation.users == [ "mingcheng" ];
+  fingerprint-reader-disabled = lib.hasInfix ''ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="06cb", ATTR{idProduct}=="00bd", ATTR{authorized}="0"'' config.services.udev.extraRules;
+  fingerprint-auth-disabled =
+    !config.services.fprintd.enable
+    && lib.all (pam: !(lib.hasInfix "pam_fprintd.so" pam.text)) (
+      builtins.attrValues config.security.pam.services
+    );
   wayland-desktop =
     !config.services.xserver.enable
     && config.programs.xwayland.enable
@@ -139,6 +145,17 @@ t.check "hosts/x1-carbon-8th" {
     && !config.boot.loader.grub.enable
     && config.boot.loader.efi.efiSysMountPoint == "/boot";
   disk-resume = config.boot.resumeDevice == "/dev/disk/by-label/test-swap";
+  usb2-port-isolation =
+    let
+      path = config.systemd.paths.x1-isolate-usb2-port;
+      service = config.systemd.services.x1-isolate-usb2-port;
+    in
+    builtins.elem "multi-user.target" path.wantedBy
+    && path.pathConfig.PathExistsGlob == "/sys/class/typec/port0/usb*-port2/disable"
+    && service.serviceConfig.Type == "oneshot"
+    && service.serviceConfig.RemainAfterExit
+    && lib.hasInfix "0000:00:14.0/usb*/*-0:1.0/usb*-port2" service.script
+    && lib.hasInfix "0x80000003" service.script;
   compressed-swap =
     config.zramSwap.enable
     && config.zramSwap.algorithm == "zstd"

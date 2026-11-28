@@ -22,6 +22,37 @@
   # present; respect its compatibility check instead of forcing it to run.
   services.thermald.enable = lib.mkForce false;
 
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="06cb", ATTR{idProduct}=="00bd", ATTR{authorized}="0"
+  '';
+
+  systemd.paths.x1-isolate-usb2-port = {
+    wantedBy = [ "multi-user.target" ];
+    pathConfig.PathExistsGlob = "/sys/class/typec/port0/usb*-port2/disable";
+  };
+  systemd.services.x1-isolate-usb2-port = {
+    description = "Isolate the unstable USB 2.0 branch of X1 Type-C port0";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for port in /sys/class/typec/port0/usb*-port2; do
+        target=$(readlink -f "$port") || continue
+        case "$target" in
+          /sys/devices/pci0000:00/0000:00:14.0/usb*/*-0:1.0/usb*-port2)
+            if [[ $(<"$target/../../idProduct") == 0002 && $(<"$target/location") == 0x80000003 ]]; then
+              echo 1 > "$target/disable"
+              exit 0
+            fi
+            ;;
+        esac
+      done
+      echo 'X1 USB 2.0 port identity did not match; no port disabled' >&2
+      exit 1
+    '';
+  };
+
   # About 4 GiB logical compressed swap, allocated on demand, ahead of NVMe.
   # Keep the existing 16.9 GiB disk swap and boot.resumeDevice for hibernation.
   zramSwap = {
