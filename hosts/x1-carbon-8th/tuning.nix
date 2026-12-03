@@ -9,7 +9,7 @@
 # File Created: 1970-01-01 08:00:00
 #
 # Modified By: mingcheng <mingcheng@apache.org>
-# Last Modified: 2026-12-03 11:01:08
+# Last Modified: 2026-12-03 16:29:50
 ##
 
 { lib, ... }:
@@ -22,14 +22,15 @@
   # present; respect its compatibility check instead of forcing it to run.
   services.thermald.enable = lib.mkForce false;
 
+  # Disable the fingerprint reader on this machine.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="06cb", ATTR{idProduct}=="00bd", ATTR{authorized}="0"
+  '';
+
   # Disable thermald as it conflicts with thinkpad_acpi/dytc_lapmode.
   # The following udev rule disables the problematic USB device on this machine.
   # This rule targets the USB device with vendor ID 06cb and product ID 00bd, marking it as unauthorized.
   #
-  # services.udev.extraRules = ''
-  #   ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="06cb", ATTR{idProduct}=="00bd", ATTR{authorized}="0"
-  # '';
-
   # systemd.paths.x1-isolate-usb2-port = {
   #   wantedBy = [ "multi-user.target" ];
   #   pathConfig.PathExistsGlob = "/sys/class/typec/port0/usb*-port2/disable";

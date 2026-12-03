@@ -13,6 +13,7 @@ let
     ../../system/power.nix
     ../../system/shell_alias.nix
     ../../system/supermicro.nix
+    ../../system/zram.nix
     {
       environment.variables.NIX_BUILD_HOST = "vm-image";
       hardware.enableRedistributableFirmware = true;
@@ -26,10 +27,17 @@ let
   changed = t.eval [
     ../../system/kernel.nix
     ../../system/cpu_intel.nix
+    ../../system/zram.nix
     {
       boot.kernel.sysctl."net.ipv4.tcp_congestion_control" = "cubic";
+      boot.kernel.sysctl."vm.swappiness" = 60;
       hardware.enableRedistributableFirmware = false;
+      zramSwap.memoryPercent = 50;
     }
+  ];
+  disabledZram = t.eval [
+    ../../system/zram.nix
+    { zramSwap.enable = false; }
   ];
   plasmaPower = t.eval [
     ../../system/power.nix
@@ -157,4 +165,16 @@ t.check "modules/system" {
   ipmi =
     builtins.elem "ipmi_si" config.boot.kernelModules
     && t.hasPackages config.environment.systemPackages [ "ipmitool" ];
+  zram-defaults =
+    config.zramSwap.enable
+    && config.zramSwap.algorithm == "zstd"
+    && config.zramSwap.memoryPercent == 25
+    && config.zramSwap.priority == 100
+    && config.boot.kernel.sysctl."vm.swappiness" == 100
+    && config.boot.kernel.sysctl."vm.page-cluster" == 0
+    && config.boot.kernel.sysctl."vm.dirty_ratio" == 10
+    && config.boot.kernel.sysctl."vm.dirty_background_ratio" == 5;
+  zram-overridable =
+    changed.zramSwap.memoryPercent == 50 && changed.boot.kernel.sysctl."vm.swappiness" == 60;
+  zram-disabled = !disabledZram.zramSwap.enable;
 }

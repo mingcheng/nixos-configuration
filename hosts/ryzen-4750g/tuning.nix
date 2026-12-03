@@ -18,6 +18,10 @@
   ...
 }:
 {
+  imports = [
+    ../../system/zram.nix
+  ];
+
   # Ryzen 7 PRO 4750G (8C/16T, 65 W Renoir APU) + Radeon Pro WX 4100 (4 GiB GDDR5).
   # PPD drives amd-pstate-epp energy performance preference on Zen 2; thermald is
   # Intel-only and must stay disabled on AMD platforms.
@@ -31,22 +35,6 @@
     AllowSuspend = true;
     AllowHibernation = false;
     AllowSuspendThenHibernate = false;
-  };
-
-  # Compressed RAM swap allocated on demand; avoids disk swap wear and latency.
-  zramSwap = {
-    enable = true;
-    memoryPercent = 25;
-    priority = 100;
-  };
-
-  # Prefer swapping cold anonymous pages into zram before evicting file cache,
-  # disable multi-page swap readahead for zram, and bound dirty writeback spikes.
-  boot.kernel.sysctl = {
-    "vm.swappiness" = 100;
-    "vm.page-cluster" = 0;
-    "vm.dirty_ratio" = 10;
-    "vm.dirty_background_ratio" = 5;
   };
 
   # 8C/16T 65 W desktop envelope allows higher parallel Nix build concurrency than

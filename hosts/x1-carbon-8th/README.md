@@ -26,7 +26,7 @@
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | [default.nix](default.nix)                                           | 主机入口：组合 `laptop` + `develop`、`boot.nix`，声明 `mingcheng` 账户与可信权限 |
 | [kernel.nix](kernel.nix)                                             | 锁定 `linuxPackages_6_12` LTS 内核，配置 initrd 模块、内核参数、微码、图形驱动、`fwupd`、`bolt` |
-| [tuning.nix](tuning.nix)                                             | 配置电源策略（禁用冲突的 `thermald`）、`zramSwap`、内存与 F2FS 脏页写回 sysctl、Nix 构建并发度  |
+| [tuning.nix](tuning.nix)                                             | 配置电源策略（禁用冲突的 `thermald`）、禁用指纹识别、引入 [system/zram.nix](../../system/zram.nix) 与 Nix 构建并发度 |
 | [tests/hosts/x1-carbon-8th.nix](../../tests/hosts/x1-carbon-8th.nix) | 主机配置纯求值回归测试（内核版本、Wayland 桌面、swap/zram、电源、防火墙与代理继承等）           |
 
 ## BIOS / UEFI 设置与启动备忘
@@ -118,7 +118,7 @@ NIX_BUILD_HOST=x1-carbon-8th make check-local LOCAL_CONFIG=/etc/nixos/configurat
 - **Plasma 用户覆盖**：系统默认写入 `/etc/xdg/powerdevilrc`；已有 `~/.config/powerdevilrc` 或 `~/.config/kdedefaults/powerdevilrc` 可覆盖它。在“系统设置 → 电源管理”确认各供电档位的睡眠模式为“先挂起后休眠”、危急电量动作为“休眠”，不要选普通挂起。应用系统配置后重新登录，或调用 `busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement reparseConfiguration` 重新加载。
 - **验证方式**：接通电源并保存工作后，先检查 `busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate` 返回 `yes`，再手动执行 `systemctl hibernate` 并开机确认会话恢复。随后在有充足电量时验证 `systemctl suspend-then-hibernate`。检查 `journalctl -b -u systemd-hibernate -u systemd-suspend-then-hibernate`；不要通过耗尽电池测试。`CanHibernate=yes` 只说明前置条件满足，不等于实际休眠/恢复已经成功。
 
-### 交换分区与存储写回（[tuning.nix](tuning.nix)、[system/swap.nix](../../system/swap.nix)）
+### 交换分区与存储写回（[tuning.nix](tuning.nix)、[system/zram.nix](../../system/zram.nix)、[system/swap.nix](../../system/swap.nix)）
 
 - **双层 Swap 架构**：
   1. **`zramSwap`（优先级 `100`）**：使用 `zstd` 算法按需分配最高 25% 内存（约 4 GiB），优先承接日常匿名页交换。
