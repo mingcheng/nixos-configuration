@@ -106,6 +106,7 @@ let
   ];
   disabled = t.eval [
     ../../services/adguard.nix
+    ../../services/libvirtd.nix
     ../../services/mihomo.nix
     ../../services/resolved.nix
     ../../services/samba-client.nix
@@ -113,6 +114,7 @@ let
     {
       services.adguardhome.enable = false;
       services.mihomo.enable = false;
+      virtualisation.libvirtd.enable = false;
     }
   ];
   ssh = config.services.openssh.settings;
@@ -245,6 +247,8 @@ t.check "modules/services" {
     config.virtualisation.libvirtd.enable
     && !config.virtualisation.libvirtd.qemu.runAsRoot
     && config.environment.variables.LIBVIRT_DEFAULT_URI == "qemu:///system";
+  virtualisation-disabled =
+    !disabled.virtualisation.libvirtd.enable && !(disabled.environment.variables ? LIBVIRT_DEFAULT_URI);
   nfs =
     config.services.nfs.server.enable
     && config.fileSystems."/public".device == "/data"

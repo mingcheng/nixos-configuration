@@ -6,20 +6,24 @@
 #
 # http://www.opensource.org/licenses/MIT
 
+{ config, lib, ... }:
+let
+  cfg = config.virtualisation.libvirtd;
+in
 {
-  environment.variables = {
-    LIBVIRT_DEFAULT_URI = "qemu:///system";
+  environment.variables = lib.mkIf cfg.enable {
+    LIBVIRT_DEFAULT_URI = lib.mkDefault "qemu:///system";
   };
 
-  security.polkit.enable = true;
+  security.polkit.enable = lib.mkIf cfg.enable (lib.mkDefault true);
 
   virtualisation.libvirtd = {
-    enable = true;
+    enable = lib.mkDefault true;
     qemu = {
-      runAsRoot = false;
+      runAsRoot = lib.mkDefault false;
     };
-    onShutdown = "shutdown";
-    allowedBridges = [
+    onShutdown = lib.mkDefault "shutdown";
+    allowedBridges = lib.mkDefault [
       "br0"
       "virbr0"
     ];

@@ -15,16 +15,16 @@
 { lib, ... }:
 {
   boot = {
-    plymouth.enable = false;
+    plymouth.enable = lib.mkDefault false;
     tmp.cleanOnBoot = lib.mkDefault true;
 
     loader = {
-      timeout = 3;
-      efi.canTouchEfiVariables = true;
-      grub.enable = false;
+      timeout = lib.mkDefault 3;
+      efi.canTouchEfiVariables = lib.mkDefault true;
+      grub.enable = lib.mkDefault false;
       systemd-boot = {
-        enable = true;
-        configurationLimit = 7;
+        enable = lib.mkDefault true;
+        configurationLimit = lib.mkDefault 7;
       };
     };
     supportedFilesystems = [

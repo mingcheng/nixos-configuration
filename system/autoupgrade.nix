@@ -15,9 +15,9 @@
 { config, lib, ... }:
 {
   system.autoUpgrade = {
-    enable = true;
-    allowReboot = false;
-    channel = (import ../sources.nix).channels.nixos;
+    enable = lib.mkDefault true;
+    allowReboot = lib.mkDefault false;
+    channel = lib.mkDefault (import ../sources.nix).channels.nixos;
   };
 
   systemd.services.nixos-upgrade = lib.mkIf config.system.autoUpgrade.enable {

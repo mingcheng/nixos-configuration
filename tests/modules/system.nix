@@ -22,7 +22,7 @@ let
   grub = t.eval [ ../../system/grub.nix ];
   disabledUpgrade = t.eval [
     ../../system/autoupgrade.nix
-    { system.autoUpgrade.enable = lib.mkForce false; }
+    { system.autoUpgrade.enable = false; }
   ];
   changed = t.eval [
     ../../system/kernel.nix

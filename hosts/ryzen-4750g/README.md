@@ -23,7 +23,7 @@
 | ---------- | -------------------------------------------------- | -------------------------------------------------------------------- |
 | 主板与固件 | ASUS ROG STRIX B450-I GAMING                       | UEFI `systemd-boot` 引导，支持 `fwupd` 固件更新与主板传感器监控      |
 | 处理器     | AMD Ryzen 7 PRO 4750G（8C/16T，65 W）              | 启用 `amd-pstate-epp` 自动调频，支持在 KDE 电源面板直接切换能效档位  |
-| 内存       | 32 GiB DDR4                                        | 启用 25% `zstd` `zramSwap`（约 7.8 GiB），支持 S3 内存睡眠，无休眠盘 |
+| 内存       | 32 GiB DDR4                                        | 通过 [tuning.nix](tuning.nix) 引入 [system/zram.nix](../../system/zram.nix) 启用 25% `zstd` `zramSwap`（约 7.8 GiB），支持 S3 内存睡眠，无休眠盘 |
 | 存储       | WD PC SN810 1 TB NVMe SSD                          | 1 GiB FAT32 EFI（`/boot`）+ F2FS 根分区，默认开启定期 `fstrim`       |
 | 家目录盘   | Micron 2200 512 GB NVMe SSD                        | 整盘 Btrfs `@home` 子卷挂载 `/home`，Snapper 每小时快照              |
 | 备份盘     | 1 TB 2.5" HDD（`sda`）                             | 整盘 Btrfs（卷标 `backup`），btrbk 每日增量备份 `/home`              |

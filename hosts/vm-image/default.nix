@@ -157,7 +157,7 @@ in
     users = {
       root.initialHashedPassword = lib.mkDefault "";
       "mingcheng" = {
-        description = "mingcheng <mingcheng@outlook.com>";
+        description = "mingcheng@apache.org";
         isNormalUser = true;
         group = "users";
         extraGroups = [

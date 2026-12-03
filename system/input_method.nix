@@ -4,7 +4,7 @@
 # This source code is licensed under the MIT License,
 # which is located in the LICENSE file in the source tree's root directory.
 #
-# File: input-method.nix
+# File: input_method.nix
 # Author: mingcheng <mingcheng@apache.org>
 # File Created: 1970-01-01 08:00:00
 #
@@ -29,10 +29,10 @@ let
 in
 {
   i18n.inputMethod = {
-    enable = true;
-    type = "fcitx5";
+    enable = lib.mkDefault true;
+    type = lib.mkDefault "fcitx5";
     fcitx5 = {
-      waylandFrontend = true;
+      waylandFrontend = lib.mkDefault true;
       addons = with pkgs; [
         # Configuration UI and toolkit integration.
         fcitx5-fluent
@@ -52,9 +52,9 @@ in
   # Toolkit/XWayland compatibility; native Electron uses KWin's input method
   # connection instead of these GTK/Qt variables.
   environment.sessionVariables = lib.mkIf fcitxEnabled {
-    GTK_IM_MODULE = "fcitx";
-    QT_IM_MODULE = "fcitx";
-    SDL_IM_MODULE = "fcitx";
+    GTK_IM_MODULE = lib.mkDefault "fcitx";
+    QT_IM_MODULE = lib.mkDefault "fcitx";
+    SDL_IM_MODULE = lib.mkDefault "fcitx";
   };
 
   # Plasma-specific integration: KWin must launch Fcitx to pass it the privileged

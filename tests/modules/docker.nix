@@ -23,10 +23,17 @@ let
         };
       }
     ]).virtualisation.docker;
+  disabled = t.eval [
+    ../../services/docker.nix
+    { virtualisation.docker.enable = false; }
+  ];
 in
 t.check "modules/docker" {
-  evaluates = t.validSystem config;
+  evaluates = t.validSystem config && t.validSystem disabled;
   enabled = docker.enable;
+  disabled-cleanup =
+    !disabled.virtualisation.docker.enable
+    && !(t.hasPackages disabled.environment.systemPackages [ "docker-compose" ]);
   stable-daemon = !docker.daemon.settings.debug && !docker.daemon.settings.experimental;
   live-restore = docker.liveRestore;
   pruning =

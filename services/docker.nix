@@ -12,9 +12,18 @@
 # Last Modified: 2026-11-04 11:59:50
 ##
 
-{ lib, pkgs, ... }: {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.virtualisation.docker;
+in
+{
   virtualisation.docker = {
-    enable = true;
+    enable = lib.mkDefault true;
     daemon.settings = {
       debug = lib.mkDefault false;
       experimental = lib.mkDefault false;
@@ -31,5 +40,5 @@
     liveRestore = lib.mkDefault true;
   };
 
-  environment.systemPackages = with pkgs; [ docker-compose ];
+  environment.systemPackages = lib.mkIf cfg.enable (with pkgs; [ docker-compose ]);
 }

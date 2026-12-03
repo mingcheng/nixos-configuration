@@ -13,19 +13,19 @@ let
     ../../system/input_method.nix
     {
       services.desktopManager.plasma6.enable = true;
-      i18n.inputMethod.fcitx5.waylandFrontend = lib.mkForce false;
+      i18n.inputMethod.fcitx5.waylandFrontend = false;
     }
   ];
   disabled = t.eval [
     ../../system/input_method.nix
     {
       services.desktopManager.plasma6.enable = true;
-      i18n.inputMethod.enable = lib.mkForce false;
+      i18n.inputMethod.enable = false;
     }
   ];
   otherEngine = t.eval [
     ../../system/input_method.nix
-    { i18n.inputMethod.type = lib.mkForce "ibus"; }
+    { i18n.inputMethod.type = "ibus"; }
   ];
   inputMethod = config.i18n.inputMethod;
   rime = pkgs.fcitx5-rime.override { rimeDataPkgs = [ pkgs.rime-wanxiang ]; };
