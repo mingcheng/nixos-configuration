@@ -52,9 +52,8 @@ let
         allowDHCP = true;
         openFirewall = true;
         mutableSettings = false;
-        host = "0.0.0.0";
-        port = 3001;
         settings = {
+          http.address = "0.0.0.0:3001";
           dhcp.enabled = true;
           dns = {
             bind_hosts = [ "0.0.0.0" ];
@@ -130,8 +129,9 @@ t.check "modules/services" {
     && !adguard.settings.dhcp.enabled
     && !adguard.openFirewall
     && adguard.mutableSettings
-    && adguard.host == "127.0.0.1"
-    && adguard.port == 9527
+    && adguard.host == null
+    && adguard.port == null
+    && adguard.settings.http.address == "127.0.0.1:9527"
     && adguard.settings.dns.bind_hosts == [ "127.0.0.1" ]
     && adguard.settings.dns.port == 53
     &&
@@ -155,8 +155,9 @@ t.check "modules/services" {
     && !changed.services.adguardhome.settings.dhcp.enabled
     && !changed.services.adguardhome.openFirewall
     && changed.services.adguardhome.mutableSettings
-    && changed.services.adguardhome.host == "127.0.0.1"
-    && changed.services.adguardhome.port == 9527
+    && changed.services.adguardhome.host == null
+    && changed.services.adguardhome.port == null
+    && changed.services.adguardhome.settings.http.address == "127.0.0.1:9527"
     && changed.services.adguardhome.settings.dns.bind_hosts == [ "127.0.0.1" ]
     && changed.services.adguardhome.settings.dns.port == 53
     && changed.services.adguardhome.settings.dns.bootstrap_dns == [ "1.1.1.1" ]
@@ -258,12 +259,12 @@ t.check "modules/services" {
     && config.services.pipewire.enable
     && config.services.pipewire.alsa.support32Bit
     && config.services.pipewire.pulse.enable
-    && config.services.pipewire.jack.enable
+    && !config.services.pipewire.jack.enable
     && !config.services.pulseaudio.enable;
   database =
     config.services.postgresql.enable
     && config.services.postgresql.dataDir == "/data/postgresql"
-    && t.lib.versions.major config.services.postgresql.package.version == "14";
+    && t.lib.versions.major config.services.postgresql.package.version == "19";
   metrics = config.services.prometheus.exporters.node.enable;
   downloads =
     config.services.qbittorrent.enable
@@ -336,6 +337,8 @@ t.check "modules/services" {
     && config.services.timesyncd.enable
     &&
       config.services.timesyncd.servers == [
+        "time.cloudflare.com"
+        "nixos.pool.ntp.org"
         "cn.pool.ntp.org"
         "ntp.aliyun.com"
       ];

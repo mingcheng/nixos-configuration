@@ -134,8 +134,6 @@ in
       '';
     };
 
-    btrfs-scrub-mnt-backup.unitConfig.RequiresMountsFor = [ backupMount ];
-
     btrbk-home = {
       unitConfig.RequiresMountsFor = [
         "/home"

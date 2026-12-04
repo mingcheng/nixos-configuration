@@ -19,7 +19,6 @@
     kernelPackages = pkgs.linuxPackages_6_18;
 
     initrd = {
-      systemd.enable = true;
       kernelModules = [
         "amdgpu"
         "f2fs"

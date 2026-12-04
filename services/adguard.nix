@@ -33,9 +33,8 @@ in
     allowDHCP = lib.mkForce false;
     openFirewall = lib.mkForce false;
     mutableSettings = lib.mkForce true;
-    host = lib.mkForce localAddress;
-    port = lib.mkForce 9527;
     settings = {
+      http.address = lib.mkForce "${localAddress}:9527";
       dhcp.enabled = lib.mkForce false;
       dns = {
         bind_hosts = lib.mkForce [ localAddress ];

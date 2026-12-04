@@ -143,7 +143,9 @@ t.check "hosts/ryzen-4750g" (
           "/home"
           "/mnt/backup"
         ]
-      && builtins.elem "/mnt/backup" config.systemd.services.btrfs-scrub-mnt-backup.unitConfig.RequiresMountsFor
+      && config.systemd.services."btrfs-scrub@".unitConfig.RequiresMountsFor == "%f"
+      && builtins.elem "btrfs-scrub@mnt-backup.timer" config.systemd.targets.timers.wants
+      && !(config.systemd.services ? btrfs-scrub-mnt-backup)
       && config.services.fstrim.enable;
     no-unused-kernel-parameters =
       lib.all (

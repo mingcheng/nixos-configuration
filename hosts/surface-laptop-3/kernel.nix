@@ -28,7 +28,6 @@
     # (surface_hid on SL3+, unlike surface_kbd on SL1/2); include SAM and LPSS
     # modules in initrd so early boot prompts and recovery work.
     initrd = {
-      systemd.enable = true;
       availableKernelModules = [
         "8250_dw"
         "hid_multitouch"

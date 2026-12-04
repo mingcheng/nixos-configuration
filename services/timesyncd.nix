@@ -12,6 +12,8 @@
   services.timesyncd = {
     enable = lib.mkDefault true;
     servers = lib.mkDefault [
+      "time.cloudflare.com"
+      "nixos.pool.ntp.org"
       "cn.pool.ntp.org"
       "ntp.aliyun.com"
     ];

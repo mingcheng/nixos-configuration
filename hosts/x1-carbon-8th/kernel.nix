@@ -9,7 +9,7 @@
 # File Created: 2026-11-04 11:15:44
 #
 # Modified By: mingcheng <mingcheng@apache.org>
-# Last Modified: 2026-11-06 22:28:44
+# Last Modified: 2026-12-04 00:00:18
 ##
 
 { pkgs, ... }: {
@@ -19,7 +19,6 @@
     kernelPackages = pkgs.linuxPackages_6_12;
 
     initrd = {
-      systemd.enable = true;
       availableKernelModules = [ "thunderbolt" ];
       kernelModules = [
         "i915"

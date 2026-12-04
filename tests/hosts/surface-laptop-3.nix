@@ -97,7 +97,9 @@ t.check "hosts/surface-laptop-3" (
       config.services.power-profiles-daemon.enable
       && config.services.thermald.enable
       && config.services.thermald.configFile != null
-      && !(lib.hasInfix "--adaptive" config.systemd.services.thermald.serviceConfig.ExecStart)
+      && !(lib.any (lib.hasInfix "--adaptive") (
+        lib.toList config.systemd.services.thermald.serviceConfig.ExecStart
+      ))
       && !config.services.tlp.enable
       && !config.services.fprintd.enable
       && !config.services.hardware.bolt.enable;

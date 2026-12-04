@@ -9,18 +9,18 @@
 # File Created: 2026-11-04 08:00:00
 #
 # Modified By: mingcheng <mingcheng@apache.org>
-# Last Modified: 2026-12-03 16:28:07
+# Last Modified: 2026-12-03 23:57:00
 ##
 
 let
-  nixosRelease = "26.05";
+  nixosRelease = "26.11";
 in
 {
   inherit nixosRelease;
 
   channels = {
-    nixos = "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/nixos-${nixosRelease}";
-    unstable = "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/nixos-unstable";
+    nixos = "https://mirrors.ustc.edu.cn/nix-channels/nixos-${nixosRelease}";
+    unstable = "https://mirrors.ustc.edu.cn/nix-channels/nixos-unstable";
   };
 
   flathub = {
@@ -39,16 +39,16 @@ in
     goProxy = "https://goproxy.cn,direct";
     goSumdb = "sum.golang.google.cn";
     npmRegistry = "https://registry.npmmirror.com";
-    pypiIndex = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple";
+    pypiIndex = "https://mirrors.ustc.edu.cn/pypi/simple";
     rustupDistServer = "https://rsproxy.cn";
     rustupUpdateRoot = "https://rsproxy.cn/rustup";
     cargoRegistry = "sparse+https://rsproxy.cn/index/";
   };
 
   substituters = [
-    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
     "https://mirrors.ustc.edu.cn/nix-channels/store"
     "https://mirror.sjtu.edu.cn/nix-channels/store"
     "https://mirrors.cernet.edu.cn/nix-channels/store"
+    "https://mirror.nyist.edu.cn/nix-channels/store"
   ];
 }
