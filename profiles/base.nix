@@ -21,6 +21,12 @@
     ../system/sudo.nix
   ];
 
+  # Bound persistent systemd journal growth across long-running hosts and VMs.
+  services.journald.settings.Journal = {
+    SystemMaxUse = lib.mkDefault "500M";
+    MaxRetentionSec = lib.mkDefault "1month";
+  };
+
   # resolvconf restarts nscd whenever resolv.conf is regenerated to flush its
   # cache. nsncd keeps no cache, so the restart would only interrupt NSS lookups.
   networking.resolvconf.extraConfig = lib.optionalString (

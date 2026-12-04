@@ -14,6 +14,10 @@
 
 { lib, ... }:
 {
+  imports = [
+    ../../system/zram.nix
+  ];
+
   # X1 Carbon Gen 8: i7-10510U (4C/8T, 15 W), 16 GiB RAM, WD SN750 NVMe
   # with F2FS root, UHD GT2, AX201 CNVi Wi-Fi 6, JHL6540 TB3, cAVS/SOF.
   # PPD already controls intel_pstate/HWP and ThinkPad platform_profile.

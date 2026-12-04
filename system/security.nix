@@ -4,6 +4,9 @@
 { config, lib, ... }:
 let
   ssh = config.services.openssh;
+  coredumpsDisabled =
+    !config.systemd.coredump.enable
+    || (config.systemd.coredump.settings.Coredump.Storage or null) == "none";
 in
 {
   networking = {
@@ -59,9 +62,22 @@ in
     "net.ipv4.tcp_syncookies" = 1;
   };
 
-  systemd.coredump.settings.Coredump = {
-    Storage = "none";
-    ProcessSizeMax = 0;
+  systemd = {
+    coredump.settings.Coredump = {
+      Storage = lib.mkDefault "none";
+      ProcessSizeMax = lib.mkDefault 0;
+    };
+
+    # With coredump storage disabled, Plasma's DrKonqi pickup service spins
+    # until its 30-minute timeout on every login and leaves a failed user unit.
+    services."drkonqi-coredump-processor@".enable = lib.mkIf (
+      config.services.desktopManager.plasma6.enable && coredumpsDisabled
+    ) (lib.mkDefault false);
+
+    user.units = lib.mkIf (config.services.desktopManager.plasma6.enable && coredumpsDisabled) {
+      "drkonqi-coredump-pickup.service".enable = lib.mkDefault false;
+      "drkonqi-coredump-launcher.socket".enable = lib.mkDefault false;
+    };
   };
 
   # Published container ports bind to loopback unless a mapping names an

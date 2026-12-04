@@ -7,6 +7,10 @@ let
   changed = t.eval [
     ../../profiles/base.nix
     {
+      services.journald.settings.Journal = {
+        SystemMaxUse = "1G";
+        MaxRetentionSec = "2weeks";
+      };
       environment.sessionVariables = {
         # nix.envVars defines GOPROXY at normal priority (see system/mainland.nix).
         GOPROXY = lib.mkForce "https://proxy.golang.org,direct";
@@ -91,5 +95,10 @@ t.check "modules/nix-network" {
     && changed.environment.sessionVariables.NPM_CONFIG_GLOBALCONFIG == "/etc/custom-npmrc"
     && changed.environment.sessionVariables.RUSTUP_DIST_SERVER == "https://rust.example.test"
     && changed.environment.sessionVariables.RUSTUP_UPDATE_ROOT == "https://rust.example.test/rustup";
+  journald-bounded =
+    config.services.journald.settings.Journal.SystemMaxUse == "500M"
+    && config.services.journald.settings.Journal.MaxRetentionSec == "1month"
+    && changed.services.journald.settings.Journal.SystemMaxUse == "1G"
+    && changed.services.journald.settings.Journal.MaxRetentionSec == "2weeks";
   nsncd-no-dns-restarts = config.networking.resolvconf.extraConfig == "libc_restart=':'";
 }

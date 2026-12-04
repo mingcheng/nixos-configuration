@@ -25,6 +25,20 @@ let
     ../../services/sshd.nix
     { services.openssh.enable = false; }
   ];
+  plasma = t.eval [
+    ../../system/security.nix
+    { services.desktopManager.plasma6.enable = true; }
+  ];
+  plasmaCoredumpsEnabled = t.eval [
+    ../../system/security.nix
+    {
+      services.desktopManager.plasma6.enable = true;
+      systemd.coredump.settings.Coredump = {
+        Storage = "external";
+        ProcessSizeMax = "2G";
+      };
+    }
+  ];
   sysctls = {
     "kernel.dmesg_restrict" = 1;
     "kernel.kexec_load_disabled" = 1;
@@ -60,6 +74,7 @@ t.check "modules/security" {
   evaluates = t.validSystem config;
   ssh-evaluates = t.validSystem ssh;
   overrides-evaluate = t.validSystem changed && t.validSystem private && t.validSystem disabled;
+  plasma-evaluates = t.validSystem plasma && t.validSystem plasmaCoredumpsEnabled;
   firewall-lockdown =
     config.networking.nftables.enable
     && config.networking.firewall.enable
@@ -81,7 +96,13 @@ t.check "modules/security" {
   namespaces-preserved = config.security.allowUserNamespaces && config.nix.settings.sandbox;
   coredump-disabled =
     config.systemd.coredump.settings.Coredump.Storage == "none"
-    && config.systemd.coredump.settings.Coredump.ProcessSizeMax == 0;
+    && config.systemd.coredump.settings.Coredump.ProcessSizeMax == 0
+    && !(config.systemd.user.units ? "drkonqi-coredump-pickup.service")
+    && !plasma.systemd.units."drkonqi-coredump-processor@.service".enable
+    && !plasma.systemd.user.units."drkonqi-coredump-pickup.service".enable
+    && !plasma.systemd.user.units."drkonqi-coredump-launcher.socket".enable
+    && plasmaCoredumpsEnabled.systemd.units."drkonqi-coredump-processor@.service".enable
+    && !(plasmaCoredumpsEnabled.systemd.user.units ? "drkonqi-coredump-pickup.service");
   docker-loopback =
     config.virtualisation.docker.daemon.settings.ip == "127.0.0.1"
     &&
