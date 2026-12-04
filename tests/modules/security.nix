@@ -11,8 +11,11 @@ let
     ../../services/sshd.nix
     {
       services.openssh.ports = [ 2222 ];
-      networking.firewall.allowedTCPPorts = [ 8080 ];
-      networking.firewall.allowPing = false;
+      networking.firewall = {
+        allowedTCPPorts = [ 8080 ];
+        allowPing = false;
+        checkReversePath = "strict";
+      };
     }
   ];
   private = t.eval [
@@ -118,7 +121,9 @@ t.check "modules/security" {
     && ssh.networking.firewall.allowedTCPPorts == [ 22 ]
     && ssh.networking.firewall.allowedUDPPorts == [ ];
   ssh-port-override =
-    changed.networking.firewall.allowedTCPPorts == [ 2222 ] && !changed.networking.firewall.allowPing;
+    changed.networking.firewall.allowedTCPPorts == [ 2222 ]
+    && !changed.networking.firewall.allowPing
+    && changed.networking.firewall.checkReversePath == "strict";
   private-ssh-no-open-ports =
     private.services.openssh.enable && private.networking.firewall.allowedTCPPorts == [ ];
   disabled-ssh-no-open-ports =

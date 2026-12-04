@@ -21,7 +21,7 @@ in
       allowPing = lib.mkDefault true;
       # Strict reverse-path filtering drops replies arriving on the mihomo TUN
       # device, whose routes live in a separate policy-routing table.
-      checkReversePath = "loose";
+      checkReversePath = lib.mkDefault "loose";
     };
   };
 

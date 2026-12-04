@@ -13,21 +13,19 @@
 ##
 
 { config, lib, ... }:
+let
+  cfg = config.services.fprintd;
+in
 {
-  # Upstream enables fingerprint authentication for every PAM service once
-  # fprintd is on; default it to off so only the services below opt in.
-  options.security.pam.services = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule {
-        fprintAuth = lib.mkDefault false;
-      }
-    );
+  # Upstream enables fingerprint authentication for every PAM service by
+  # default; opt out globally via enablePam so only the services below opt in.
+  services.fprintd = {
+    enable = lib.mkDefault true;
+    enablePam = lib.mkDefault false;
   };
 
-  config = {
-    services.fprintd.enable = true;
-
-    security.pam.services = {
+  security = lib.mkIf cfg.enable {
+    pam.services = {
       login = {
         fprintAuth = true;
         allowNullPassword = lib.mkForce false;
@@ -61,7 +59,7 @@
       };
     };
 
-    security.polkit = {
+    polkit = {
       enable = true;
       extraConfig = ''
         polkit.addRule(function(action, subject) {

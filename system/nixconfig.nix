@@ -38,6 +38,8 @@
       require-sigs = true;
     };
 
+    buildLogRetention = lib.mkDefault "30d";
+
     gc = {
       automatic = true;
       dates = "weekly";

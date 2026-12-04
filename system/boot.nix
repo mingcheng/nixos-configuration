@@ -25,6 +25,7 @@
       systemd-boot = {
         enable = lib.mkDefault true;
         configurationLimit = lib.mkDefault 7;
+        bootCounting.enable = lib.mkDefault true;
       };
     };
     supportedFilesystems = [

@@ -85,6 +85,8 @@ t.check "modules/system" {
   boot-policy =
     config.boot.loader.systemd-boot.enable
     && config.boot.loader.systemd-boot.configurationLimit == 7
+    && config.boot.loader.systemd-boot.bootCounting.enable
+    && config.boot.loader.systemd-boot.bootCounting.tries == 3
     && config.boot.loader.timeout == 3
     && !config.boot.plymouth.enable
     && config.boot.tmp.cleanOnBoot;

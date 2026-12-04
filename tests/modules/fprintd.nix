@@ -14,11 +14,26 @@ let
     }
   ];
   headless = t.eval [ ../../services/fprintd.nix ];
+  disabled = t.eval [
+    ../../services/fprintd.nix
+    {
+      services.fprintd.enable = false;
+      services.displayManager.sddm.enable = true;
+      services.desktopManager.plasma6.enable = true;
+    }
+  ];
   pam = config.security.pam.services;
 in
 t.check "modules/fprintd" {
-  evaluates = t.validSystem config;
-  tty-fingerprint = pam.login.fprintAuth && lib.hasInfix "pam_fprintd.so" pam.login.text;
+  evaluates = t.validSystem config && t.validSystem headless && t.validSystem disabled;
+  tty-fingerprint =
+    !config.services.fprintd.enablePam
+    && pam.login.fprintAuth
+    && lib.hasInfix "pam_fprintd.so" pam.login.text;
+  disabled-cleanup =
+    !disabled.services.fprintd.enable
+    && !disabled.security.pam.services.login.fprintAuth
+    && !(lib.hasInfix "net.reactivated.fprint.device.enroll" disabled.security.polkit.extraConfig);
   password-required = !pam.login.allowNullPassword && !pam.kde.allowNullPassword;
   sddm-password-only =
     !pam.sddm.fprintAuth

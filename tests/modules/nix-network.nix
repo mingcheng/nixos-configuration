@@ -7,6 +7,7 @@ let
   changed = t.eval [
     ../../profiles/base.nix
     {
+      nix.buildLogRetention = "7d";
       services.journald.settings.Journal = {
         SystemMaxUse = "1G";
         MaxRetentionSec = "2weeks";
@@ -47,6 +48,11 @@ t.check "modules/nix-network" {
     && config.nix.settings.connect-timeout == 5
     && config.nix.settings.stalled-download-timeout == 30
     && config.nix.settings.download-attempts == 3;
+  build-log-retention =
+    config.nix.buildLogRetention == "30d"
+    && config.systemd.tmpfiles.settings.nix-build-logs."/nix/var/log/nix/drvs".e.age == "mM:30d"
+    && changed.nix.buildLogRetention == "7d"
+    && changed.systemd.tmpfiles.settings.nix-build-logs."/nix/var/log/nix/drvs".e.age == "mM:7d";
   garbage-collection =
     config.nix.gc.automatic
     && config.nix.gc.dates == [ "weekly" ]

@@ -308,6 +308,8 @@ t.check "modules/services" {
     && disabled.services.samba.settings.global.workgroup == "WORKGROUP"
     && disabled.services.samba.settings.global."client min protocol" == "SMB2"
     && disabled.services.samba.settings.global."client max protocol" == "SMB3"
+    && builtins.elem "d /run/lock/samba 0755 root root - -" disabled.systemd.tmpfiles.rules
+    && !(builtins.elem "d /var/lock/samba 0755 root root - -" disabled.systemd.tmpfiles.rules)
     && t.hasPackages disabled.environment.systemPackages [
       "samba"
       "cifs-utils"

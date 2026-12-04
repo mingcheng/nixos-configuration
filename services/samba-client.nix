@@ -61,7 +61,7 @@ in
   };
 
   systemd.tmpfiles.rules = lib.mkIf (!cfg.enable) [
-    "d /var/lock/samba 0755 root root - -"
+    "d /run/lock/samba 0755 root root - -"
     "d /var/cache/samba 0755 root root - -"
     "d /var/lib/samba 0755 root root - -"
     "d /run/samba 0755 root root - -"
