@@ -16,6 +16,9 @@ in
 t.check "hosts/x1-carbon-8th" (
   host.checks
   // {
+    no-ryzen-keyboard =
+      !(config.services.keyd.keyboards ? "05ac-024f")
+      && !(config.environment.etc ? "keyd/05ac-024f.conf");
     fingerprint-reader-disabled = lib.hasInfix ''ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="06cb", ATTR{idProduct}=="00bd", ATTR{authorized}="0"'' config.services.udev.extraRules;
     fingerprint-auth-disabled =
       !config.services.fprintd.enable

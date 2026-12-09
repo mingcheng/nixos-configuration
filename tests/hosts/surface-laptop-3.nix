@@ -16,6 +16,9 @@ in
 t.check "hosts/surface-laptop-3" (
   host.checks
   // {
+    no-ryzen-keyboard =
+      !(config.services.keyd.keyboards ? "05ac-024f")
+      && !(config.environment.etc ? "keyd/05ac-024f.conf");
     user-applications = t.hasPackages config.users.users.mingcheng.packages [
       "vscode"
 

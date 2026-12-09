@@ -17,10 +17,30 @@ let
     ];
   };
   inherit (host) config;
+  keyboards = config.services.keyd.keyboards;
+  sharedKeyboards = (t.eval [ ../../services/keyd.nix ]).services.keyd.keyboards;
 in
 t.check "hosts/ryzen-4750g" (
   host.checks
   // {
+    keyd-shared-rules-preserved =
+      builtins.removeAttrs keyboards [ "05ac-024f" ] == sharedKeyboards
+      && host.changed.services.keyd.keyboards == keyboards;
+    keyd-usb-modifiers-only =
+      keyboards."05ac-024f".ids == [ "05ac:024f" ]
+      &&
+        keyboards."05ac-024f".settings == {
+          main = {
+            leftalt = "layer(meta)";
+            leftmeta = "layer(alt)";
+            rightalt = "rightcontrol";
+          };
+        };
+    keyd-managed-usb-config =
+      config.services.keyd.enable
+      &&
+        builtins.elem config.environment.etc."keyd/05ac-024f.conf".source
+          config.systemd.services.keyd.restartTriggers;
     user-applications = t.hasPackages config.users.users.mingcheng.packages [
       "vscode"
 
