@@ -1,32 +1,37 @@
+#!#
+# Copyright (c) 2026 mingcheng, all rights reserved.
+#
+# This source code is licensed under the MIT License,
+# which is located in the LICENSE file in the source tree's root directory.
+#
 # File: apcupsd.nix
-# Author: Ming Cheng<mingcheng@outlook.com>
-#
+# Author: mingcheng <mingcheng@apache.org>
 # Created Date: Sunday, August 14th 2022, 9:45:39 pm
-# Last Modified: Monday, August 15th 2022, 10:41:19 pm
 #
-# http://www.opensource.org/licenses/MIT
+# Modified By: mingcheng <mingcheng@apache.org>
+# Last Modified: 2026-12-10 23:12:54
+##
 
+{ lib, ... }:
 {
   services.apcupsd = {
-    enable = true;
-    configText = ''
+    enable = lib.mkDefault true;
+    configText = lib.mkDefault ''
       UPSCABLE usb
       UPSTYPE usb
       DEVICE
+      UPSCLASS standalone
+      UPSMODE disable
 
-      ONBATTERYDELAY 6
-      BATTERYLEVEL 5
-      MINUTES 3
-      NOLOGON always
+      ONBATTERYDELAY 15
+      BATTERYLEVEL 30
+      MINUTES 5
+      TIMEOUT 0
+      NOLOGON disable
 
       NETSERVER on
-      NISIP 0.0.0.0
+      NISIP 127.0.0.1
       NISPORT 3551
-
-      UPSCLASS standalone
-      UPSMODE share
-
-      SELFTEST 168
     '';
   };
 }

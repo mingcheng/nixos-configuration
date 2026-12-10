@@ -1,5 +1,9 @@
 let
   t = import ../lib.nix;
+  customUpsConfig = ''
+    UPSTYPE usb
+    NETSERVER off
+  '';
   config = t.eval [
     ../../services/adguard.nix
     ../../services/apcupsd.nix
@@ -26,6 +30,7 @@ let
   ];
   changed = t.eval [
     ../../services/adguard.nix
+    ../../services/apcupsd.nix
     ../../services/fstrim.nix
     ../../services/mihomo.nix
     ../../services/qbittorrent.nix
@@ -64,6 +69,7 @@ let
           filters = [ ];
         };
       };
+      services.apcupsd.configText = customUpsConfig;
       services.resolved.settings.Resolve = {
         DNS = [ "9.9.9.9" ];
         FallbackDNS = [ "223.5.5.5" ];
@@ -105,6 +111,7 @@ let
   ];
   disabled = t.eval [
     ../../services/adguard.nix
+    ../../services/apcupsd.nix
     ../../services/libvirtd.nix
     ../../services/mihomo.nix
     ../../services/resolved.nix
@@ -112,12 +119,14 @@ let
     ../../services/syncthing.nix
     {
       services.adguardhome.enable = false;
+      services.apcupsd.enable = false;
       services.mihomo.enable = false;
       virtualisation.libvirtd.enable = false;
     }
   ];
   ssh = config.services.openssh.settings;
   adguard = config.services.adguardhome;
+  hasUpsLine = line: builtins.elem line (t.lib.splitString "\n" config.services.apcupsd.configText);
   mihomo = config.services.mihomo;
   syncthingSvc = config.systemd.user.services.syncthing;
 in
@@ -236,8 +245,27 @@ t.check "modules/services" {
     && !(disabled.systemd.user.services ? syncthing)
     && !(disabled.users.users ? mingcheng)
     && disabled.workstation.userPackages == [ ];
-  ups =
-    config.services.apcupsd.enable && t.lib.hasInfix "UPSTYPE usb" config.services.apcupsd.configText;
+  ups-local-usb =
+    config.services.apcupsd.enable
+    && t.lib.all hasUpsLine [
+      "UPSTYPE usb"
+      "DEVICE"
+      "UPSMODE disable"
+      "NETSERVER on"
+      "NISIP 127.0.0.1"
+      "NISPORT 3551"
+    ];
+  ups-outage-policy = t.lib.all hasUpsLine [
+    "ONBATTERYDELAY 15"
+    "BATTERYLEVEL 30"
+    "MINUTES 5"
+    "TIMEOUT 0"
+    "NOLOGON disable"
+  ];
+  ups-overridable =
+    changed.services.apcupsd.configText == customUpsConfig
+    && !(disabled.systemd.services ? apcupsd)
+    && !(disabled.systemd.services ? apcupsd-killpower);
   bluetooth =
     config.hardware.bluetooth.enable
     && config.hardware.bluetooth.powerOnBoot

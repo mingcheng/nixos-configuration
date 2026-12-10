@@ -1,5 +1,5 @@
 #!#
-# Copyright (c) 1970-2026 mingcheng, all rights reserved.
+# Copyright (c) 2026 mingcheng, all rights reserved.
 #
 # This source code is licensed under the MIT License,
 # which is located in the LICENSE file in the source tree's root directory.
@@ -9,7 +9,7 @@
 # File Created: 2026-11-09 18:26:43
 #
 # Modified By: mingcheng <mingcheng@apache.org>
-# Last Modified: 2026-11-16 21:13:55
+# Last Modified: 2026-12-10 23:11:38
 ##
 
 {
@@ -20,6 +20,7 @@
 {
   imports = [
     ../../system/zram.nix
+    ../../services/apcupsd.nix
   ];
 
   # Ryzen 7 PRO 4750G (8C/16T, 65 W Renoir APU) + Radeon Pro WX 4100 (4 GiB GDDR5).

@@ -186,6 +186,7 @@ t.check "hosts/ryzen-4750g" (
       && !config.services.hardware.bolt.enable;
     desktop-services =
       config.hardware.bluetooth.enable
+      && config.services.apcupsd.enable
       && config.services.openssh.enable
       && config.services.openssh.openFirewall
       && config.virtualisation.libvirtd.enable;

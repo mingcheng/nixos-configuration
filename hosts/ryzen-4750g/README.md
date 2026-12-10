@@ -13,6 +13,7 @@
   - [构建、更新与回退](#构建更新与回退)
 - [常用工具与使用说明](#常用工具与使用说明)
   - [硬件监控与压力测试](#硬件监控与压力测试)
+  - [UPS 断电保护](#ups-断电保护)
   - [家目录快照与备份](#家目录快照与备份)
   - [状态快速自检](#状态快速自检)
   - [使用注意事项](#使用注意事项)
@@ -115,6 +116,12 @@ systemd-inhibit --what=idle:sleep --why="glmark2" glmark2-wayland --run-forever 
 vkmark
 memtest_vulkan
 ```
+
+### UPS 断电保护
+
+[apcupsd](../../services/apcupsd.nix) 通过 USB 自动识别本机的 APC Back-UPS RS 550G。转为电池供电持续 15 秒才报告 `onbattery` 事件，短时停电不禁止新登录。**剩余电量降到 30% 或预计续航降到 5 分钟，先达到哪项就开始正常关机**，给虚拟机和文件系统留出收尾时间；不按停电时长强制关机，也不尝试磁盘休眠。主机处于 S3 挂起时守护进程不能监控 UPS，勿依赖挂起来保护未保存的数据。
+
+切换配置后，用 `apcaccess status` 查看 `STATUS`、`BCHARGE` 和 `TIMELEFT`，用 `journalctl -b -u apcupsd` 查看断电与恢复记录。状态服务仅监听 `127.0.0.1:3551`，无需开放防火墙。未接 UPS 时可在本机配置中设置 `services.apcupsd.enable = false;`；如要替换 `services.apcupsd.configText`，请提供完整配置并保留所需的监听限制。
 
 ### 家目录快照与备份
 
