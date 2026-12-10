@@ -23,6 +23,9 @@ in
 t.check "hosts/ryzen-4750g" (
   host.checks
   // {
+    usb-function-keys-first = builtins.elem "options hid_apple fnmode=2" (
+      lib.splitString "\n" config.boot.extraModprobeConfig
+    );
     keyd-shared-rules-preserved =
       builtins.removeAttrs keyboards [ "05ac-024f" ] == sharedKeyboards
       && host.changed.services.keyd.keyboards == keyboards;
