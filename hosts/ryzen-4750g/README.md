@@ -13,6 +13,7 @@
   - [构建、更新与回退](#构建更新与回退)
 - [常用工具与使用说明](#常用工具与使用说明)
   - [硬件监控与压力测试](#硬件监控与压力测试)
+  - [FL750 键盘功能键](#fl750-键盘功能键)
   - [UPS 断电保护](#ups-断电保护)
   - [家目录快照与备份](#家目录快照与备份)
   - [状态快速自检](#状态快速自检)
@@ -116,6 +117,12 @@ systemd-inhibit --what=idle:sleep --why="glmark2" glmark2-wayland --run-forever 
 vkmark
 memtest_vulkan
 ```
+
+### FL750 键盘功能键
+
+要让裸按 F1–F12 发送标准功能键，请把 **FL750 键盘自身的系统开关拨到 WIN**。其 2.4 GHz 接收器在 WIN 和 MAC 两档都使用 USB ID `05ac:024f`；[本机配置](keyd.nix) 保留 `hid_apple` 的 `fnmode=2`（功能键优先），keyd 只映射修饰键，不改写亮度、音量或功能键。
+
+若重启后裸按 F10 变成静音，先核对键盘档位，再用 `cat /sys/module/hid_apple/parameters/fnmode` 检查驱动值是否为 `2`。本机实测在 MAC 档，即使临时关闭驱动 Fn 翻译，裸 F10 仍为静音，Fn+F10 才是 F10。Plasma 绑定的是独立媒体键，不需要禁用全局快捷键。
 
 ### UPS 断电保护
 
