@@ -23,7 +23,9 @@ let
   configPath = toString cfg.configFile;
   yamlFormat = pkgs.formats.yaml { };
   fallbackConfigFile = yamlFormat.generate "mihomo-fallback.yaml" {
-    mode = "direct";
+    # Default to "rule" so configs with rules that omit `mode` behave as expected,
+    # while missing/empty/broken configs still fall back to MATCH,DIRECT below.
+    mode = "rule";
     rules = [ "MATCH,DIRECT" ];
     dns = {
       default-nameserver = [
@@ -105,10 +107,59 @@ in
           listen = lib.mkDefault "127.0.0.1:1053";
           enhanced-mode = lib.mkDefault "fake-ip";
           fake-ip-range = lib.mkDefault "198.18.0.1/16";
+          fake-ip-filter = lib.mkDefault [
+            "*.lan"
+            "*.local"
+            "*.localhost"
+            "+.home.arpa"
+            "localhost.ptlogin2.qq.com"
+            "+.ntp.org"
+            "+.pool.ntp.org"
+            "ntp.*"
+            "time.*"
+            "time.*.com"
+            "time.*.gov"
+            "time.*.edu.cn"
+            "dns.alidns.com"
+            "doh.pub"
+            "+.alidns.com"
+            "+.doh.pub"
+            "connectivitycheck.gstatic.com"
+            "detectportal.firefox.com"
+            "captive.apple.com"
+            "nmcheck.gnome.org"
+            "networkcheck.kde.org"
+          ];
+        };
+        sniffer = lib.mkIf cfg.tunMode {
+          enable = lib.mkDefault true;
+          sniff = {
+            HTTP = {
+              ports = lib.mkDefault [
+                80
+                "8080-8880"
+              ];
+              override-destination = lib.mkDefault true;
+            };
+            TLS = {
+              ports = lib.mkDefault [
+                443
+                8443
+              ];
+            };
+            QUIC = {
+              ports = lib.mkDefault [
+                443
+                8443
+              ];
+            };
+          };
         };
         tun = lib.mkIf cfg.tunMode {
           enable = lib.mkDefault true;
-          stack = lib.mkDefault "system";
+          # Use userspace gvisor stack so TUN TCP connections do not re-enter the
+          # kernel INPUT chain and get dropped by system/security.nix's firewall.
+          stack = lib.mkDefault "gvisor";
           auto-route = lib.mkDefault true;
           auto-detect-interface = lib.mkDefault true;
           dns-hijack = lib.mkDefault [

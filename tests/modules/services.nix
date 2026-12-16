@@ -212,8 +212,12 @@ t.check "modules/services" {
     && mihomo.localSettings.external-controller == "127.0.0.1:9090"
     && mihomo.localSettings.dns.enable
     && mihomo.localSettings.dns.listen == "127.0.0.1:1053"
+    && builtins.elem "dns.alidns.com" mihomo.localSettings.dns.fake-ip-filter
+    && builtins.elem "doh.pub" mihomo.localSettings.dns.fake-ip-filter
     && !(mihomo.localSettings.dns ? nameserver)
+    && mihomo.localSettings.sniffer.enable
     && mihomo.localSettings.tun.enable
+    && mihomo.localSettings.tun.stack == "gvisor"
     && config.networking.proxy.default == "http://127.0.0.1:7890"
     && config.networking.proxy.noProxy == "127.0.0.1,localhost,internal.domain"
     && defaultFile.mode == "0600"
@@ -247,6 +251,7 @@ t.check "modules/services" {
     && changed.services.mihomo.localSettings.mixed-port == 1080
     && changed.services.mihomo.localSettings.dns.listen == "127.0.0.1:5353"
     && !(changed.services.mihomo.localSettings ? tun)
+    && !(changed.services.mihomo.localSettings ? sniffer)
     && !(changed.services.mihomo.localSettings ? external-controller)
     && changed.systemd.paths.mihomo.pathConfig.PathChanged == "/srv/mihomo/config.yaml"
     &&
