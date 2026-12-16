@@ -22,22 +22,53 @@ let
   cfg = config.services.mihomo;
   configPath = toString cfg.configFile;
   yamlFormat = pkgs.formats.yaml { };
+  fallbackConfigFile = yamlFormat.generate "mihomo-fallback.yaml" {
+    mode = "direct";
+    rules = [ "MATCH,DIRECT" ];
+    dns = {
+      default-nameserver = [
+        "223.5.5.5"
+        "119.29.29.29"
+      ];
+      nameserver = [
+        "223.5.5.5"
+        "119.29.29.29"
+      ];
+    };
+  };
   localConfigFile = yamlFormat.generate "mihomo-local.yaml" cfg.localSettings;
   proxyHost =
     if (cfg.localSettings.bind-address or "127.0.0.1") == "0.0.0.0" then
       "127.0.0.1"
     else
       cfg.localSettings.bind-address or "127.0.0.1";
+  ensureConfigScript = pkgs.writeShellApplication {
+    name = "mihomo-ensure-config";
+    runtimeInputs = [ pkgs.systemd ];
+    text = ''
+      mkdir -p "$(dirname ${lib.escapeShellArg configPath})"
+      systemd-tmpfiles --create --prefix=${lib.escapeShellArg configPath}
+    '';
+  };
   mergeConfigScript = pkgs.writeShellApplication {
     name = "mihomo-merge-config";
     runtimeInputs = [ pkgs.yq-go ];
     text = ''
       umask 0077
       # shellcheck disable=SC2016
-      yq eval-all '. as $item ireduce ({}; . * $item)' \
+      if ! yq eval-all '. as $item ireduce ({}; . * $item)' \
+        "${fallbackConfigFile}" \
         "$CREDENTIALS_DIRECTORY/config.yaml" \
         "${localConfigFile}" \
-        > "$RUNTIME_DIRECTORY/config.yaml"
+        > "$RUNTIME_DIRECTORY/config.yaml.tmp"; then
+        echo "Warning: failed to merge $CREDENTIALS_DIRECTORY/config.yaml, falling back to DIRECT mode" >&2
+        # shellcheck disable=SC2016
+        yq eval-all '. as $item ireduce ({}; . * $item)' \
+          "${fallbackConfigFile}" \
+          "${localConfigFile}" \
+          > "$RUNTIME_DIRECTORY/config.yaml.tmp"
+      fi
+      mv "$RUNTIME_DIRECTORY/config.yaml.tmp" "$RUNTIME_DIRECTORY/config.yaml"
     '';
   };
 in
@@ -74,12 +105,6 @@ in
           listen = lib.mkDefault "127.0.0.1:1053";
           enhanced-mode = lib.mkDefault "fake-ip";
           fake-ip-range = lib.mkDefault "198.18.0.1/16";
-          default-nameserver = lib.mkDefault (
-            if config.services.adguardhome.enable then [ "127.0.0.1:53" ] else [ "223.5.5.5" ]
-          );
-          nameserver = lib.mkDefault (
-            if config.services.adguardhome.enable then [ "127.0.0.1:53" ] else [ "223.5.5.5" ]
-          );
         };
         tun = lib.mkIf cfg.tunMode {
           enable = lib.mkDefault true;
@@ -96,8 +121,15 @@ in
 
     systemd = lib.mkIf cfg.enable {
       services.mihomo = {
-        after = lib.optional config.services.adguardhome.enable "adguardhome.service";
-        restartTriggers = [ localConfigFile ];
+        wants = [ "mihomo-ensure-config.service" ];
+        after = [
+          "mihomo-ensure-config.service"
+        ]
+        ++ lib.optional config.services.adguardhome.enable "adguardhome.service";
+        restartTriggers = [
+          fallbackConfigFile
+          localConfigFile
+        ];
         serviceConfig = {
           RuntimeDirectory = "mihomo";
           ExecStartPre = lib.getExe mergeConfigScript;
@@ -112,6 +144,14 @@ in
               ++ lib.optional (cfg.extraOpts != null) cfg.extraOpts
             )
           );
+        };
+      };
+
+      services.mihomo-ensure-config = {
+        description = "Ensure Mihomo configuration file exists";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe ensureConfigScript;
         };
       };
 

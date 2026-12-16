@@ -212,7 +212,7 @@ t.check "modules/services" {
     && mihomo.localSettings.external-controller == "127.0.0.1:9090"
     && mihomo.localSettings.dns.enable
     && mihomo.localSettings.dns.listen == "127.0.0.1:1053"
-    && mihomo.localSettings.dns.nameserver == [ "127.0.0.1:53" ]
+    && !(mihomo.localSettings.dns ? nameserver)
     && mihomo.localSettings.tun.enable
     && config.networking.proxy.default == "http://127.0.0.1:7890"
     && config.networking.proxy.noProxy == "127.0.0.1,localhost,internal.domain"
@@ -221,7 +221,10 @@ t.check "modules/services" {
     && t.lib.hasInfix "bind-address: 127.0.0.1" defaultFile.argument
     && t.lib.hasInfix "mode: direct" defaultFile.argument
     && t.lib.hasInfix "- MATCH,DIRECT" defaultFile.argument
+    && builtins.elem "mihomo-ensure-config.service" config.systemd.services.mihomo.wants
+    && builtins.elem "mihomo-ensure-config.service" config.systemd.services.mihomo.after
     && builtins.elem "adguardhome.service" config.systemd.services.mihomo.after
+    && t.lib.hasInfix "mihomo-ensure-config" config.systemd.services.mihomo-ensure-config.serviceConfig.ExecStart
     && svcCfg.LoadCredential == "config.yaml:/etc/mihomo.yaml"
     && svcCfg.RuntimeDirectory == "mihomo"
     && t.lib.hasInfix "mihomo-merge-config" svcCfg.ExecStartPre
@@ -254,6 +257,7 @@ t.check "modules/services" {
     && !disabled.services.mihomo.enable
     && disabled.networking.proxy.default == null
     && !(disabled.systemd.services ? mihomo)
+    && !(disabled.systemd.services ? mihomo-ensure-config)
     && !(disabled.systemd.services ? mihomo-reload)
     && !(disabled.systemd.paths ? mihomo)
     && !(disabled.systemd.tmpfiles.settings ? mihomo);
