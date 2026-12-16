@@ -109,14 +109,14 @@ Surface Laptop 3 使用 Microsoft 定制 UEFI 界面，通过 USB 安装盘或�
 
 ## 个性化配置
 
-| 调整内容                         | 位置                                                                            |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| 账户、SSH 公钥、代理、主机名     | 本机 `configuration.nix`                                                        |
-| 磁盘、swap、EFI 挂载点           | 本机 `hardware-configuration.nix`                                               |
-| 主机硬件策略与软件组合           | [hosts/](hosts/)                                                                |
+| 调整内容                         | 位置                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| 账户、SSH 公钥、代理、主机名     | 本机 `configuration.nix`                                                                   |
+| 磁盘、swap、EFI 挂载点           | 本机 `hardware-configuration.nix`                                                          |
+| 主机硬件策略与软件组合           | [hosts/](hosts/)                                                                           |
 | 分层共用策略                     | [profiles/](profiles/)（`base`、`network`、`desktop`、`laptop`、`develop`、`workstation`） |
-| 系统设置、可选服务、程序配置     | [system/](system/)、[services/](services/)、[packages/](packages/)              |
-| 通道地址、二进制缓存、在线 hosts | [sources.nix](sources.nix)                                                      |
+| 系统设置、可选服务、程序配置     | [system/](system/)、[services/](services/)、[packages/](packages/)                         |
+| 通道地址、二进制缓存、在线 hosts | [sources.nix](sources.nix)                                                                 |
 
 模块通过 `imports` 按需启用，文件存在不代表服务已开启；可选服务带有个人环境的默认值，启用前请核对账户、监听地址、端口与数据目录。修改通道地址后需重新执行 `nix-channel --add`。
 
@@ -126,6 +126,13 @@ Surface Laptop 3 使用 Microsoft 定制 UEFI 界面，通过 USB 安装盘或�
 - **语言包镜像**：[system/mainland.nix](system/mainland.nix) 统一按 [sources.nix](sources.nix) 配置 Go、npm、PyPI/uv 与 Rustup 镜像。Cargo 没有系统级配置文件，也不支持用环境变量替换源，因此会在 `workstation.users` 账户登录时创建 `~/.cargo/config.toml` → `/etc/cargo/mainland.toml` 软链接（已有文件不会被覆盖）；其他账户或自定义 `CARGO_HOME` 可使用 `cargo --config /etc/cargo/mainland.toml`。
 - **IPv6**：桌面主机由 NetworkManager 管理网络，它会为每个 `ipv6.method` 不是 `disabled` 的连接重新启用 IPv6，`disable_ipv6` sysctl 对其无效。如需关闭，请在本机执行 `nmcli connection modify <连接名> ipv6.method disabled`；nftables 防火墙同样过滤 IPv6。
 
+### 工作站代理与 DNS
+
+`workstation` 和 `laptop` 使用 [AdGuard Home](services/adguard.nix) 作为系统 DNS（`127.0.0.1:53`）。[Mihomo](services/mihomo.nix) 的 DNS 监听 `127.0.0.1:1053`，TUN 使用 `gvisor`，无需放宽防火墙。默认 fake-IP 例外跟随 Nix 中配置的 AdGuard Home 加密上游域名和 `timesyncd` 授时服务器。
+
+- 节点、订阅和规则放在本机 `/etc/mihomo.yaml`（`0600`）。修改后会自动重启正在运行的 Mihomo，重新读取 systemd 凭据并生成 `/run/mihomo/config.yaml`。不要直接编辑运行时文件。
+- 有分流规则时可省略 `mode`（默认 `rule`）。源文件缺失时创建直连占位文件；空文件或 YAML 合并失败时默认按 `MATCH,DIRECT` 直连。`mode: direct` 会跳过所有规则。
+- 要改端口，在本机 `configuration.nix` 设置 `services.mihomo.localSettings.mixed-port = 1080;`，系统默认代理和新建占位文件会一起更新。`localSettings` 优先于源文件且会进入 Nix store，不能放凭据。`services.mihomo.tunMode = false;` 可仅保留显式代理。
 
 ### 自定义 hosts
 

@@ -48,10 +48,7 @@ let
       networking = {
         nameservers = [ "9.9.9.9" ];
         networkmanager.insertNameservers = [ "9.9.9.9" ];
-        proxy = {
-          default = "http://127.0.0.1:1080";
-          noProxy = "localhost";
-        };
+        proxy.noProxy = "localhost";
       };
       services.adguardhome = {
         allowDHCP = true;
@@ -65,6 +62,10 @@ let
             port = 5353;
             bootstrap_dns = [ "1.1.1.1" ];
             upstream_dns = [ "https://cloudflare-dns.com/dns-query" ];
+            fallback_dns = [
+              "tls://dns.example.test:853"
+              "1.1.1.1"
+            ];
           };
           filters = [ ];
         };
@@ -131,7 +132,11 @@ let
   resolverDisabled = t.eval [
     ../../services/adguard.nix
     ../../services/resolved.nix
-    { services.resolved.enable = false; }
+    {
+      services.resolved.enable = false;
+      # DNS defaults to networking.nameservers even when resolved is off.
+      services.resolved.settings.Resolve.DNS = [ "192.0.2.53" ];
+    }
   ];
   ssh = config.services.openssh.settings;
   adguard = config.services.adguardhome;
@@ -228,9 +233,11 @@ t.check "modules/services" {
     && builtins.elem "mihomo-ensure-config.service" config.systemd.services.mihomo.wants
     && builtins.elem "mihomo-ensure-config.service" config.systemd.services.mihomo.after
     && builtins.elem "adguardhome.service" config.systemd.services.mihomo.after
-    && t.lib.hasInfix "mihomo-ensure-config" config.systemd.services.mihomo-ensure-config.serviceConfig.ExecStart
+    && t.lib.hasSuffix "systemd-tmpfiles --create mihomo.conf" config.systemd.services.mihomo-ensure-config.serviceConfig.ExecStart
     && svcCfg.LoadCredential == "config.yaml:/etc/mihomo.yaml"
     && svcCfg.RuntimeDirectory == "mihomo"
+    && svcCfg.RuntimeDirectoryMode == "0700"
+    && svcCfg.Restart == "on-failure"
     && t.lib.hasInfix "mihomo-merge-config" svcCfg.ExecStartPre
     && t.lib.hasInfix "\${RUNTIME_DIRECTORY}/config.yaml" svcCfg.ExecStart
     && config.systemd.paths.mihomo.pathConfig.PathChanged == "/etc/mihomo.yaml"
@@ -240,9 +247,23 @@ t.check "modules/services" {
       svcCfg.AmbientCapabilities == [
         "CAP_NET_ADMIN"
       ];
+  mihomo-bootstrap-dns =
+    let
+      dns = mihomo.localSettings.dns;
+      changedFilter = changed.services.mihomo.localSettings.dns.fake-ip-filter;
+    in
+    dns.fake-ip-filter-mode == "blacklist"
+    && t.lib.all (server: builtins.elem server dns.fake-ip-filter) config.services.timesyncd.servers
+    && builtins.elem "cloudflare-dns.com" changedFilter
+    && builtins.elem "dns.example.test" changedFilter
+    && !(builtins.elem "1.1.1.1" changedFilter)
+    && !(builtins.elem "https://cloudflare-dns.com/dns-query" changedFilter);
   mihomo-overridable =
     changed.services.mihomo.configFile == "/srv/mihomo/config.yaml"
     && changed.systemd.tmpfiles.settings.mihomo."/srv/mihomo/config.yaml".f.mode == "0600"
+    &&
+      t.lib.hasInfix "mixed-port: 1080"
+        changed.systemd.tmpfiles.settings.mihomo."/srv/mihomo/config.yaml".f.argument
     && changed.networking.proxy.default == "http://127.0.0.1:1080"
     && changed.networking.proxy.noProxy == "localhost"
     && !changed.services.mihomo.tunMode
@@ -250,7 +271,7 @@ t.check "modules/services" {
     && changed.services.mihomo.webui == null
     && changed.services.mihomo.localSettings.mixed-port == 1080
     && changed.services.mihomo.localSettings.dns.listen == "127.0.0.1:5353"
-    && !(changed.services.mihomo.localSettings ? tun)
+    && changed.services.mihomo.localSettings.tun == { enable = false; }
     && !(changed.services.mihomo.localSettings ? sniffer)
     && !(changed.services.mihomo.localSettings ? external-controller)
     && changed.systemd.paths.mihomo.pathConfig.PathChanged == "/srv/mihomo/config.yaml"
@@ -369,8 +390,11 @@ t.check "modules/services" {
     && changed.environment.etc."resolv.conf".source == "/run/systemd/resolve/stub-resolv.conf";
   resolver-disabled-cleans-up =
     !resolverDisabled.services.resolved.enable
-    && resolverDisabled.services.resolved.settings.Resolve.DNS == [ ]
-    && resolverDisabled.services.resolved.settings.Resolve.FallbackDNS == [ ]
+    && !(resolverDisabled.systemd.services ? systemd-resolved)
+    && !(resolverDisabled.environment.etc ? "resolv.conf")
+    && resolverDisabled.networking.nameservers == [ "127.0.0.1" ]
+    && resolverDisabled.services.resolved.settings.Resolve.DNS == [ "192.0.2.53" ]
+    && !(resolverDisabled.services.resolved.settings.Resolve ? FallbackDNS)
     && resolverDisabled.services.resolved.settings.Resolve.Domains == [ ];
   samba =
     config.services.samba.enable

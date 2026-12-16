@@ -20,22 +20,38 @@
 }:
 let
   cfg = config.services.mihomo;
+  adguard = config.services.adguardhome;
+  timesyncd = config.services.timesyncd;
   configPath = toString cfg.configFile;
+  mixedPort = toString cfg.localSettings.mixed-port;
   yamlFormat = pkgs.formats.yaml { };
+  fallbackNameservers = [
+    "223.5.5.5"
+    "119.29.29.29"
+  ];
+  # TUN also intercepts bootstrap queries. Only the hostname, not the URL
+  # (including any port or path), belongs in the fake-IP exceptions.
+  upstreamHosts =
+    let
+      dns = adguard.settings.dns or { };
+      host =
+        upstream:
+        let
+          parts = builtins.match "(https|h3|tls|quic)://([a-zA-Z0-9.-]*[a-zA-Z])(:[0-9]+)?(/.*)?" upstream;
+        in
+        lib.optional (parts != null) (builtins.elemAt parts 1);
+    in
+    lib.optionals adguard.enable (
+      lib.concatMap host ((dns.upstream_dns or [ ]) ++ (dns.fallback_dns or [ ]))
+    );
   fallbackConfigFile = yamlFormat.generate "mihomo-fallback.yaml" {
     # Default to "rule" so configs with rules that omit `mode` behave as expected,
     # while missing/empty/broken configs still fall back to MATCH,DIRECT below.
     mode = "rule";
     rules = [ "MATCH,DIRECT" ];
     dns = {
-      default-nameserver = [
-        "223.5.5.5"
-        "119.29.29.29"
-      ];
-      nameserver = [
-        "223.5.5.5"
-        "119.29.29.29"
-      ];
+      default-nameserver = fallbackNameservers;
+      nameserver = fallbackNameservers;
     };
   };
   localConfigFile = yamlFormat.generate "mihomo-local.yaml" cfg.localSettings;
@@ -44,14 +60,6 @@ let
       "127.0.0.1"
     else
       cfg.localSettings.bind-address or "127.0.0.1";
-  ensureConfigScript = pkgs.writeShellApplication {
-    name = "mihomo-ensure-config";
-    runtimeInputs = [ pkgs.systemd ];
-    text = ''
-      mkdir -p "$(dirname ${lib.escapeShellArg configPath})"
-      systemd-tmpfiles --create --prefix=${lib.escapeShellArg configPath}
-    '';
-  };
   mergeConfigScript = pkgs.writeShellApplication {
     name = "mihomo-merge-config";
     runtimeInputs = [ pkgs.yq-go ];
@@ -79,15 +87,16 @@ in
     type = yamlFormat.type;
     default = { };
     description = ''
-      Local Mihomo configuration merged on top of {option}`services.mihomo.configFile`
+      Non-secret local settings merged on top of {option}`services.mihomo.configFile`
       at service startup so host-specific ports, bind address, DNS, and TUN settings
-      remain consistent with local system configuration.
+      remain consistent with local system configuration. These settings go into the
+      Nix store; keep subscriptions and credentials in the runtime source file.
     '';
   };
 
   config = {
     networking.proxy = lib.mkIf cfg.enable {
-      default = lib.mkDefault "http://${proxyHost}:${toString (cfg.localSettings.mixed-port or 7890)}";
+      default = lib.mkDefault "http://${proxyHost}:${mixedPort}";
       noProxy = lib.mkDefault "127.0.0.1,localhost,internal.domain";
     };
 
@@ -107,29 +116,33 @@ in
           listen = lib.mkDefault "127.0.0.1:1053";
           enhanced-mode = lib.mkDefault "fake-ip";
           fake-ip-range = lib.mkDefault "198.18.0.1/16";
-          fake-ip-filter = lib.mkDefault [
-            "*.lan"
-            "*.local"
-            "*.localhost"
-            "+.home.arpa"
-            "localhost.ptlogin2.qq.com"
-            "+.ntp.org"
-            "+.pool.ntp.org"
-            "ntp.*"
-            "time.*"
-            "time.*.com"
-            "time.*.gov"
-            "time.*.edu.cn"
-            "dns.alidns.com"
-            "doh.pub"
-            "+.alidns.com"
-            "+.doh.pub"
-            "connectivitycheck.gstatic.com"
-            "detectportal.firefox.com"
-            "captive.apple.com"
-            "nmcheck.gnome.org"
-            "networkcheck.kde.org"
-          ];
+          fake-ip-filter-mode = lib.mkDefault "blacklist";
+          fake-ip-filter = lib.mkDefault (
+            lib.unique (
+              upstreamHosts
+              ++ lib.optionals timesyncd.enable (lib.defaultTo [ ] timesyncd.servers)
+              ++ [
+                "*.lan"
+                "*.local"
+                "*.localhost"
+                "+.home.arpa"
+                "localhost.ptlogin2.qq.com"
+                "+.ntp.org"
+                "ntp.*"
+                "time.*"
+                "time.*.com"
+                "time.*.gov"
+                "time.*.edu.cn"
+                "+.alidns.com"
+                "+.doh.pub"
+                "connectivitycheck.gstatic.com"
+                "detectportal.firefox.com"
+                "captive.apple.com"
+                "nmcheck.gnome.org"
+                "networkcheck.kde.org"
+              ]
+            )
+          );
         };
         sniffer = lib.mkIf cfg.tunMode {
           enable = lib.mkDefault true;
@@ -155,8 +168,11 @@ in
             };
           };
         };
-        tun = lib.mkIf cfg.tunMode {
-          enable = lib.mkDefault true;
+        tun = {
+          # An imported profile must not enable TUN without CAP_NET_ADMIN.
+          enable = lib.mkDefault cfg.tunMode;
+        }
+        // lib.optionalAttrs cfg.tunMode {
           # Use userspace gvisor stack so TUN TCP connections do not re-enter the
           # kernel INPUT chain and get dropped by system/security.nix's firewall.
           stack = lib.mkDefault "gvisor";
@@ -176,13 +192,21 @@ in
         after = [
           "mihomo-ensure-config.service"
         ]
-        ++ lib.optional config.services.adguardhome.enable "adguardhome.service";
+        ++ lib.optional adguard.enable "adguardhome.service";
         restartTriggers = [
           fallbackConfigFile
           localConfigFile
         ];
         serviceConfig = {
           RuntimeDirectory = "mihomo";
+          RuntimeDirectoryMode = "0700";
+          Restart = lib.mkDefault "on-failure";
+          RestartSec = lib.mkDefault "5s";
+          RestartSteps = lib.mkDefault 4;
+          RestartMaxDelaySec = lib.mkDefault "1min";
+          # A lost default route can generate thousands of repeated TUN warnings.
+          LogRateLimitIntervalSec = lib.mkDefault "30s";
+          LogRateLimitBurst = lib.mkDefault 300;
           ExecStartPre = lib.getExe mergeConfigScript;
           ExecStart = lib.mkForce (
             lib.concatStringsSep " " (
@@ -202,7 +226,7 @@ in
         description = "Ensure Mihomo configuration file exists";
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = lib.getExe ensureConfigScript;
+          ExecStart = "${config.systemd.package}/bin/systemd-tmpfiles --create mihomo.conf";
         };
       };
 
@@ -210,7 +234,7 @@ in
         description = "Reload Mihomo when configuration file changes";
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = "${pkgs.systemd}/bin/systemctl try-restart mihomo.service";
+          ExecStart = "${config.systemd.package}/bin/systemctl try-restart mihomo.service";
         };
       };
 
@@ -226,7 +250,7 @@ in
       tmpfiles.settings.mihomo.${configPath}.f = {
         mode = "0600";
         argument = lib.mkDefault ''
-          mixed-port: 7890
+          mixed-port: ${mixedPort}
           bind-address: 127.0.0.1
           allow-lan: false
           mode: direct
