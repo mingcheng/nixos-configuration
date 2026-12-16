@@ -21,34 +21,129 @@
 let
   cfg = config.services.mihomo;
   configPath = toString cfg.configFile;
+  yamlFormat = pkgs.formats.yaml { };
+  localConfigFile = yamlFormat.generate "mihomo-local.yaml" cfg.localSettings;
+  proxyHost =
+    if (cfg.localSettings.bind-address or "127.0.0.1") == "0.0.0.0" then
+      "127.0.0.1"
+    else
+      cfg.localSettings.bind-address or "127.0.0.1";
+  mergeConfigScript = pkgs.writeShellApplication {
+    name = "mihomo-merge-config";
+    runtimeInputs = [ pkgs.yq-go ];
+    text = ''
+      umask 0077
+      # shellcheck disable=SC2016
+      yq eval-all '. as $item ireduce ({}; . * $item)' \
+        "$CREDENTIALS_DIRECTORY/config.yaml" \
+        "${localConfigFile}" \
+        > "$RUNTIME_DIRECTORY/config.yaml"
+    '';
+  };
 in
 {
-  networking.proxy = lib.mkIf cfg.enable {
-    default = lib.mkDefault "http://127.0.0.1:7890";
-    noProxy = lib.mkDefault "127.0.0.1,localhost,internal.domain";
+  options.services.mihomo.localSettings = lib.mkOption {
+    type = yamlFormat.type;
+    default = { };
+    description = ''
+      Local Mihomo configuration merged on top of {option}`services.mihomo.configFile`
+      at service startup so host-specific ports, bind address, DNS, and TUN settings
+      remain consistent with local system configuration.
+    '';
   };
 
-  services.mihomo = {
-    enable = lib.mkDefault true;
-    configFile = lib.mkDefault "/etc/mihomo.yaml";
-    tunMode = lib.mkDefault true;
-    webui = lib.mkDefault pkgs.metacubexd;
-  };
+  config = {
+    networking.proxy = lib.mkIf cfg.enable {
+      default = lib.mkDefault "http://${proxyHost}:${toString (cfg.localSettings.mixed-port or 7890)}";
+      noProxy = lib.mkDefault "127.0.0.1,localhost,internal.domain";
+    };
 
-  systemd = lib.mkIf cfg.enable {
-    services.mihomo.after = lib.optional config.services.adguardhome.enable "adguardhome.service";
+    services.mihomo = {
+      enable = lib.mkDefault true;
+      configFile = lib.mkDefault "/etc/mihomo.yaml";
+      tunMode = lib.mkDefault true;
+      webui = lib.mkDefault pkgs.metacubexd;
+      localSettings = {
+        mixed-port = lib.mkDefault 7890;
+        bind-address = lib.mkDefault "127.0.0.1";
+        allow-lan = lib.mkDefault false;
+        external-controller = lib.mkIf (cfg.webui != null) (lib.mkDefault "127.0.0.1:9090");
+        log-level = lib.mkDefault "info";
+        dns = {
+          enable = lib.mkDefault true;
+          listen = lib.mkDefault "127.0.0.1:1053";
+          enhanced-mode = lib.mkDefault "fake-ip";
+          fake-ip-range = lib.mkDefault "198.18.0.1/16";
+          default-nameserver = lib.mkDefault (
+            if config.services.adguardhome.enable then [ "127.0.0.1:53" ] else [ "223.5.5.5" ]
+          );
+          nameserver = lib.mkDefault (
+            if config.services.adguardhome.enable then [ "127.0.0.1:53" ] else [ "223.5.5.5" ]
+          );
+        };
+        tun = lib.mkIf cfg.tunMode {
+          enable = lib.mkDefault true;
+          stack = lib.mkDefault "system";
+          auto-route = lib.mkDefault true;
+          auto-detect-interface = lib.mkDefault true;
+          dns-hijack = lib.mkDefault [
+            "any:53"
+            "tcp://any:53"
+          ];
+        };
+      };
+    };
 
-    tmpfiles.settings.mihomo.${configPath}.f = {
-      mode = "0600";
-      argument = lib.mkDefault ''
-        mixed-port: 7890
-        bind-address: 127.0.0.1
-        allow-lan: false
-        mode: direct
-        log-level: info
-        rules:
-          - MATCH,DIRECT
-      '';
+    systemd = lib.mkIf cfg.enable {
+      services.mihomo = {
+        after = lib.optional config.services.adguardhome.enable "adguardhome.service";
+        restartTriggers = [ localConfigFile ];
+        serviceConfig = {
+          RuntimeDirectory = "mihomo";
+          ExecStartPre = lib.getExe mergeConfigScript;
+          ExecStart = lib.mkForce (
+            lib.concatStringsSep " " (
+              [
+                (lib.getExe cfg.package)
+                "-d /var/lib/private/mihomo"
+                "-f \${RUNTIME_DIRECTORY}/config.yaml"
+              ]
+              ++ lib.optional (cfg.webui != null) "-ext-ui ${cfg.webui}"
+              ++ lib.optional (cfg.extraOpts != null) cfg.extraOpts
+            )
+          );
+        };
+      };
+
+      services.mihomo-reload = {
+        description = "Reload Mihomo when configuration file changes";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.systemd}/bin/systemctl try-restart mihomo.service";
+        };
+      };
+
+      paths.mihomo = {
+        description = "Watch Mihomo configuration file for changes";
+        wantedBy = [ "multi-user.target" ];
+        pathConfig = {
+          PathChanged = configPath;
+          Unit = "mihomo-reload.service";
+        };
+      };
+
+      tmpfiles.settings.mihomo.${configPath}.f = {
+        mode = "0600";
+        argument = lib.mkDefault ''
+          mixed-port: 7890
+          bind-address: 127.0.0.1
+          allow-lan: false
+          mode: direct
+          log-level: info
+          rules:
+            - MATCH,DIRECT
+        '';
+      };
     };
   };
 }

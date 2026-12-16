@@ -82,6 +82,10 @@ let
         tunMode = false;
         processesInfo = true;
         webui = null;
+        localSettings = {
+          mixed-port = 1080;
+          dns.listen = "127.0.0.1:5353";
+        };
       };
       systemd.user.services.syncthing = {
         unitConfig.ConditionUser = "custom";
@@ -195,12 +199,21 @@ t.check "modules/services" {
   mihomo-system-service =
     let
       defaultFile = config.systemd.tmpfiles.settings.mihomo."/etc/mihomo.yaml".f;
+      svcCfg = config.systemd.services.mihomo.serviceConfig;
     in
     mihomo.enable
     && mihomo.configFile == "/etc/mihomo.yaml"
     && mihomo.tunMode
     && !mihomo.processesInfo
     && mihomo.webui == t.pkgs.metacubexd
+    && mihomo.localSettings.mixed-port == 7890
+    && mihomo.localSettings.bind-address == "127.0.0.1"
+    && !mihomo.localSettings.allow-lan
+    && mihomo.localSettings.external-controller == "127.0.0.1:9090"
+    && mihomo.localSettings.dns.enable
+    && mihomo.localSettings.dns.listen == "127.0.0.1:1053"
+    && mihomo.localSettings.dns.nameserver == [ "127.0.0.1:53" ]
+    && mihomo.localSettings.tun.enable
     && config.networking.proxy.default == "http://127.0.0.1:7890"
     && config.networking.proxy.noProxy == "127.0.0.1,localhost,internal.domain"
     && defaultFile.mode == "0600"
@@ -209,8 +222,15 @@ t.check "modules/services" {
     && t.lib.hasInfix "mode: direct" defaultFile.argument
     && t.lib.hasInfix "- MATCH,DIRECT" defaultFile.argument
     && builtins.elem "adguardhome.service" config.systemd.services.mihomo.after
+    && svcCfg.LoadCredential == "config.yaml:/etc/mihomo.yaml"
+    && svcCfg.RuntimeDirectory == "mihomo"
+    && t.lib.hasInfix "mihomo-merge-config" svcCfg.ExecStartPre
+    && t.lib.hasInfix "\${RUNTIME_DIRECTORY}/config.yaml" svcCfg.ExecStart
+    && config.systemd.paths.mihomo.pathConfig.PathChanged == "/etc/mihomo.yaml"
+    && config.systemd.paths.mihomo.pathConfig.Unit == "mihomo-reload.service"
+    && t.lib.hasInfix "try-restart mihomo.service" config.systemd.services.mihomo-reload.serviceConfig.ExecStart
     &&
-      config.systemd.services.mihomo.serviceConfig.AmbientCapabilities == [
+      svcCfg.AmbientCapabilities == [
         "CAP_NET_ADMIN"
       ];
   mihomo-overridable =
@@ -221,6 +241,11 @@ t.check "modules/services" {
     && !changed.services.mihomo.tunMode
     && changed.services.mihomo.processesInfo
     && changed.services.mihomo.webui == null
+    && changed.services.mihomo.localSettings.mixed-port == 1080
+    && changed.services.mihomo.localSettings.dns.listen == "127.0.0.1:5353"
+    && !(changed.services.mihomo.localSettings ? tun)
+    && !(changed.services.mihomo.localSettings ? external-controller)
+    && changed.systemd.paths.mihomo.pathConfig.PathChanged == "/srv/mihomo/config.yaml"
     &&
       changed.systemd.services.mihomo.serviceConfig.AmbientCapabilities == [
         "CAP_DAC_READ_SEARCH"
@@ -229,6 +254,8 @@ t.check "modules/services" {
     && !disabled.services.mihomo.enable
     && disabled.networking.proxy.default == null
     && !(disabled.systemd.services ? mihomo)
+    && !(disabled.systemd.services ? mihomo-reload)
+    && !(disabled.systemd.paths ? mihomo)
     && !(disabled.systemd.tmpfiles.settings ? mihomo);
   syncthing-user-service =
     config.users.users.mingcheng.linger == false
