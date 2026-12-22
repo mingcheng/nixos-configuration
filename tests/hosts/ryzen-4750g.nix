@@ -17,6 +17,20 @@ let
     ];
   };
   inherit (host) config;
+  smartdDisabled = t.eval [
+    ../../main.nix
+    { services.smartd.enable = false; }
+  ];
+  smartdOverride = t.eval [
+    ../../main.nix
+    {
+      services.smartd = {
+        autodetect = false;
+        defaults.monitored = "-H";
+        devices = [ { device = "/dev/nvme0"; } ];
+      };
+    }
+  ];
   keyboards = config.services.keyd.keyboards;
   sharedKeyboards = (t.eval [ ../../services/keyd.nix ]).services.keyd.keyboards;
 in
@@ -170,6 +184,22 @@ t.check "hosts/ryzen-4750g" (
       && builtins.elem "btrfs-scrub@mnt-backup.timer" config.systemd.targets.timers.wants
       && !(config.systemd.services ? btrfs-scrub-mnt-backup)
       && config.services.fstrim.enable;
+    smartd-monitoring =
+      config.services.smartd.enable
+      && config.services.smartd.autodetect
+      &&
+        config.services.smartd.defaults.autodetected
+        == "-a -n standby,q -W 5,65,75 -s (S/../.././02|L/../../7/04)"
+      && config.services.smartd.extraOptions == [ "--savestates=/var/lib/smartd/" ]
+      && config.systemd.services.smartd.serviceConfig.StateDirectory == "smartd"
+      && config.systemd.services.smartd.serviceConfig.StateDirectoryMode == "0700"
+      && builtins.elem "multi-user.target" config.systemd.services.smartd.wantedBy;
+    smartd-overridable =
+      !smartdDisabled.services.smartd.enable
+      && !(smartdDisabled.systemd.services ? smartd)
+      && !smartdOverride.services.smartd.autodetect
+      && smartdOverride.services.smartd.defaults.monitored == "-H"
+      && (builtins.head smartdOverride.services.smartd.devices).device == "/dev/nvme0";
     no-unused-kernel-parameters =
       lib.all (
         param: !(lib.hasPrefix "amdgpu.bapm=" param) && !(lib.hasPrefix "selinux=" param)

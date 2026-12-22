@@ -12,7 +12,12 @@
 # Last Modified: 2026-11-16 21:50:58
 ##
 
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   homeSnapshots = "/home/.snapshots";
   btrbkSnapshots = "/home/.btrbk_snapshots";
@@ -105,6 +110,12 @@ in
     ];
   };
 
+  services.smartd = {
+    enable = lib.mkDefault true;
+    defaults.monitored = lib.mkDefault "-a -n standby,q -W 5,65,75 -s (S/../.././02|L/../../7/04)";
+    extraOptions = lib.mkDefault [ "--savestates=/var/lib/smartd/" ];
+  };
+
   systemd.services = {
     # tmpfiles `v` only creates subvolumes when / is btrfs, but / is F2FS here.
     home-snapshot-dirs = {
@@ -144,6 +155,12 @@ in
         Group = lib.mkForce "root";
         ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${backupTarget}";
       };
+    };
+  }
+  // lib.optionalAttrs config.services.smartd.enable {
+    smartd.serviceConfig = {
+      StateDirectory = "smartd";
+      StateDirectoryMode = "0700";
     };
   };
 }
