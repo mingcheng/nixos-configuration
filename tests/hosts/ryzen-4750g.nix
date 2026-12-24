@@ -134,50 +134,21 @@ t.check "hosts/ryzen-4750g" (
       builtins.elem "f2fs" config.boot.initrd.kernelModules
       && !(builtins.elem "f2fs" config.boot.kernelModules)
       && !(builtins.elem "btrfs" config.boot.initrd.kernelModules);
-    home-btrfs =
-      let
-        home = config.fileSystems."/home";
-      in
-      home.fsType == "btrfs"
-      && !home.neededForBoot
-      && lib.all (opt: builtins.elem opt home.options) [
-        "subvol=@home"
-        "noatime"
-        "compress=zstd:1"
-        "discard=async"
-      ]
-      && lib.filter (lib.hasPrefix "compress") home.options == [ "compress=zstd:1" ];
+    no-home-disk =
+      !(builtins.hasAttr "/home" config.fileSystems)
+      && !(builtins.hasAttr "home" config.services.snapper.configs)
+      && !(builtins.hasAttr "home" config.services.btrbk.instances)
+      && !(builtins.hasAttr "home-snapshot-dirs" config.systemd.services)
+      && !(builtins.hasAttr "btrbk-home" config.systemd.services);
     backup-disk =
       let
         backup = config.fileSystems."/mnt/backup";
       in
       backup.fsType == "btrfs" && builtins.elem "nofail" backup.options && !backup.neededForBoot;
-    home-snapper =
-      let
-        home = config.services.snapper.configs.home;
-      in
-      home.SUBVOLUME == "/home"
-      && home.TIMELINE_CREATE
-      && home.TIMELINE_CLEANUP
-      && home.ALLOW_USERS == [ "mingcheng" ]
-      && config.services.snapper.persistentTimer
-      && builtins.elem "snapper-timeline.service" config.systemd.services.home-snapshot-dirs.requiredBy;
-    home-btrbk =
-      let
-        instance = config.services.btrbk.instances.home;
-        service = config.systemd.services.btrbk-home;
-      in
-      instance.settings.backend == "btrfs-progs"
-      && instance.settings.subvolume."/home".target == "/mnt/backup/btrbk"
-      && instance.onCalendar == "daily"
-      && service.serviceConfig.User == "root"
-      && builtins.elem "/mnt/backup" service.unitConfig.RequiresMountsFor
-      && config.security.sudo.execWheelOnly;
     btrfs-scrub =
       config.services.btrfs.autoScrub.enable
       &&
         config.services.btrfs.autoScrub.fileSystems == [
-          "/home"
           "/mnt/backup"
         ]
       && config.systemd.services."btrfs-scrub@".unitConfig.RequiresMountsFor == "%f"
