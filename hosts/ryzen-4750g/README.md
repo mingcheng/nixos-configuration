@@ -15,7 +15,7 @@
   - [硬件监控与压力测试](#硬件监控与压力测试)
   - [FL750 键盘功能键](#fl750-键盘功能键)
   - [UPS 断电保护](#ups-断电保护)
-  - [家目录快照与备份](#家目录快照与备份)
+  - [存储与磁盘健康](#存储与磁盘健康)
   - [状态快速自检](#状态快速自检)
   - [使用注意事项](#使用注意事项)
 
@@ -26,9 +26,8 @@
 | 主板与固件 | ASUS ROG STRIX B450-I GAMING                       | UEFI `systemd-boot` 引导，支持 `fwupd` 固件更新与主板传感器监控      |
 | 处理器     | AMD Ryzen 7 PRO 4750G（8C/16T，65 W）              | 启用 `amd-pstate-epp` 自动调频，支持在 KDE 电源面板直接切换能效档位  |
 | 内存       | 32 GiB DDR4                                        | 通过 [tuning.nix](tuning.nix) 引入 [system/zram.nix](../../system/zram.nix) 启用 25% `zstd` `zramSwap`（约 7.8 GiB），支持 S3 内存睡眠，无休眠盘 |
-| 存储       | WD PC SN810 1 TB NVMe SSD                          | 1 GiB FAT32 EFI（`/boot`）+ F2FS 根分区，默认开启定期 `fstrim`       |
-| 家目录盘   | Micron 2200 512 GB NVMe SSD                        | 整盘 Btrfs `@home` 子卷挂载 `/home`，Snapper 每小时快照              |
-| 备份盘     | 1 TB 2.5" HDD（`sda`）                             | 整盘 Btrfs（卷标 `backup`），btrbk 每日增量备份 `/home`              |
+| 存储       | WD PC SN810 1 TB NVMe SSD                          | 1 GiB FAT32 EFI（`/boot`）+ F2FS 根分区（含 `/home`），定期 `fstrim` |
+| 备份盘     | 1 TB 2.5" HDD                                      | 整盘 Btrfs（卷标 `backup`），挂载到 `/mnt/backup`，每月校验          |
 | 独立显卡   | AMD Radeon Pro WX 4100（4 GiB GDDR5）              | `amdgpu` 早期 KMS 驱动，针对 4K Wayland 与长时 Vulkan/3D 负载调优    |
 | 网络与蓝牙 | Intel I211 千兆有线 + Intel Wi-Fi 6E AX210（蓝牙） | 由 NetworkManager 统一管理有线、无线与蓝牙连接                       |
 | 虚拟化     | AMD-V + AMD-Vi IOMMU                               | 预装 KVM/QEMU + Libvirt（`virt-manager`）与 Docker                   |
@@ -128,42 +127,20 @@ memtest_vulkan
 
 [apcupsd](../../services/apcupsd.nix) 通过 USB 自动识别本机的 APC Back-UPS RS 550G。转为电池供电持续 15 秒才报告 `onbattery` 事件，短时停电不禁止新登录。**剩余电量降到 30% 或预计续航降到 5 分钟，先达到哪项就开始正常关机**，给虚拟机和文件系统留出收尾时间；不按停电时长强制关机，也不尝试磁盘休眠。主机处于 S3 挂起时守护进程不能监控 UPS，勿依赖挂起来保护未保存的数据。
 
-切换配置后，用 `apcaccess status` 查看 `STATUS`、`BCHARGE` 和 `TIMELEFT`，用 `journalctl -b -u apcupsd` 查看断电与恢复记录。状态服务仅监听 `127.0.0.1:3551`，无需开放防火墙。未接 UPS 时可在本机配置中设置 `services.apcupsd.enable = false;`；如要替换 `services.apcupsd.configText`，请提供完整配置并保留所需的监听限制。
+监控进程异常退出时，systemd 等待 10 秒后重启它；关机时的断电操作不会重试。用 `apcaccess status` 查看 `STATUS`、`BCHARGE` 和 `TIMELEFT`，用 `journalctl -b -u apcupsd` 查看断电与恢复记录。状态服务仅监听 `127.0.0.1:3551`，无需开放防火墙。未接 UPS 时可在本机配置中设置 `services.apcupsd.enable = false;`；如要替换 `services.apcupsd.configText`，请提供完整配置并保留所需的监听限制。
 
-### 家目录快照与备份
+### 存储与磁盘健康
 
-[storage.nix](storage.nix) 为 `/home` 提供双重保护：
+`/home` 位于 F2FS 根分区。移除独立家目录盘后，[storage.nix](storage.nix) 不再创建 Snapper 快照或执行 btrbk 增量备份。**当前没有自动备份家目录**，重要文件请另行备份。
 
-| 层级     | 服务          | 位置                             | 频率与保留策略                                     | 防护范围         |
-| -------- | ------------- | -------------------------------- | -------------------------------------------------- | ---------------- |
-| 本地快照 | Snapper       | `/home/.snapshots`（同盘）       | 每小时；保留 12 时 / 7 天 / 4 周 / 6 月            | 误删、误改、回滚 |
-| 异盘备份 | btrbk         | `/mnt/backup/btrbk`（`sda` HDD） | 每日增量 `send/receive`；保留 14 天 / 8 周 / 12 月 | 家目录盘损坏     |
-| 完整性   | `btrfs scrub` | `/home` 与 `/mnt/backup`         | 每月                                               | 静默数据损坏     |
+卷标为 `backup` 的 Btrfs 盘缺席时，`nofail` 允许系统继续启动。写入前请确认 `/mnt/backup` 已挂载，以免将数据写入根分区。每月的 `btrfs scrub` 只校验备份盘已有的数据，不会复制文件。可用 `services.btrfs.autoScrub.interval` 调整周期，或设置 `services.btrfs.autoScrub.enable = false;` 单独关闭校验。
 
-`/home` 挂载参数由仓库统一管理（`compress=zstd:1`、`noatime`、`discard=async`、`space_cache=v2`），设备 UUID 仍来自本机 `hardware-configuration.nix`。首次切换前需为备份盘设置卷标（备份盘缺失时不会阻塞开机，但 btrbk 会报错退出）：
+`smartd` 独立监控磁盘健康，默认每日 02:00 安排短自检、每周日 04:00 安排长自检，异常退出后等待 30 秒重启。可用 `services.smartd.enable = false;` 单独关闭。
 
 ```bash
-sudo btrfs filesystem label /dev/sda backup
-sudo env NIX_BUILD_HOST=ryzen-4750g nixos-rebuild switch
-
-# 立即执行一次首个（全量）备份并检查结果
-sudo systemctl start btrbk-home.service
-sudo btrbk -c /etc/btrbk/home.conf list all
-```
-
-日常使用：
-
-```bash
-# 查看与对比本地快照，恢复单个文件
-snapper -c home list
-snapper -c home status 10..11
-snapper -c home undochange 10..11 ~/path/to/file
-
-# 手动创建快照（例如大改动前）
-snapper -c home create --description "before refactor"
-
-# 从 HDD 备份恢复：备份为只读子卷，直接复制所需文件即可
-ls /mnt/backup/btrbk/
+findmnt --mountpoint /mnt/backup --types btrfs && sudo btrfs scrub status /mnt/backup
+systemctl list-timers btrfs-scrub@mnt-backup.timer fstrim.timer
+journalctl -b -u smartd -u btrfs-scrub@mnt-backup.service
 ```
 
 ### 状态快速自检

@@ -62,7 +62,11 @@ in
       description = "Configure the system Flathub mirror and preinstalled applications";
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
-      after = [ "network-online.target" ];
+      # Pull in setup at boot without making the target wait for downloads.
+      after = [
+        "multi-user.target"
+        "network-online.target"
+      ];
       path = [ cfg.package ];
       environment = {
         FLATHUB_REPO = flathub.repository;
@@ -152,6 +156,7 @@ in
     systemd.user.services.flatpak-flathub = {
       description = "Configure the user Flathub mirror";
       wantedBy = [ "default.target" ];
+      after = [ "default.target" ];
       path = [ cfg.package ];
       environment = {
         FLATHUB_REPO = flathub.repository;

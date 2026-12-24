@@ -17,18 +17,23 @@ let
     ];
   };
   inherit (host) config;
-  smartdDisabled = t.eval [
-    ../../main.nix
-    { services.smartd.enable = false; }
-  ];
-  smartdOverride = t.eval [
+  withoutSmartd = t.eval [
     ../../main.nix
     {
+      services.smartd.enable = false;
+      services.btrfs.autoScrub.interval = "weekly";
+    }
+  ];
+  withoutScrub = t.eval [
+    ../../main.nix
+    {
+      services.btrfs.autoScrub.enable = false;
       services.smartd = {
         autodetect = false;
         defaults.monitored = "-H";
         devices = [ { device = "/dev/nvme0"; } ];
       };
+      systemd.services.smartd.serviceConfig.Restart = "no";
     }
   ];
   keyboards = config.services.keyd.keyboards;
@@ -147,14 +152,18 @@ t.check "hosts/ryzen-4750g" (
       backup.fsType == "btrfs" && builtins.elem "nofail" backup.options && !backup.neededForBoot;
     btrfs-scrub =
       config.services.btrfs.autoScrub.enable
-      &&
-        config.services.btrfs.autoScrub.fileSystems == [
-          "/mnt/backup"
-        ]
+      && config.services.btrfs.autoScrub.fileSystems == [ "/mnt/backup" ]
+      && config.systemd.timers."btrfs-scrub@".timerConfig.OnCalendar == "monthly"
       && config.systemd.services."btrfs-scrub@".unitConfig.RequiresMountsFor == "%f"
       && builtins.elem "btrfs-scrub@mnt-backup.timer" config.systemd.targets.timers.wants
       && !(config.systemd.services ? btrfs-scrub-mnt-backup)
       && config.services.fstrim.enable;
+    scrub-independent-of-smartd =
+      withoutSmartd.systemd.timers."btrfs-scrub@".timerConfig.OnCalendar == "weekly"
+      && !(withoutScrub.systemd.timers ? "btrfs-scrub@")
+      && !(builtins.elem "btrfs-scrub@mnt-backup.timer" (
+        withoutScrub.systemd.targets.timers.wants or [ ]
+      ));
     smartd-monitoring =
       config.services.smartd.enable
       && config.services.smartd.autodetect
@@ -164,13 +173,16 @@ t.check "hosts/ryzen-4750g" (
       && config.services.smartd.extraOptions == [ "--savestates=/var/lib/smartd/" ]
       && config.systemd.services.smartd.serviceConfig.StateDirectory == "smartd"
       && config.systemd.services.smartd.serviceConfig.StateDirectoryMode == "0700"
+      && config.systemd.services.smartd.serviceConfig.Restart == "on-failure"
+      && config.systemd.services.smartd.serviceConfig.RestartSec == "30s"
       && builtins.elem "multi-user.target" config.systemd.services.smartd.wantedBy;
     smartd-overridable =
-      !smartdDisabled.services.smartd.enable
-      && !(smartdDisabled.systemd.services ? smartd)
-      && !smartdOverride.services.smartd.autodetect
-      && smartdOverride.services.smartd.defaults.monitored == "-H"
-      && (builtins.head smartdOverride.services.smartd.devices).device == "/dev/nvme0";
+      !withoutSmartd.services.smartd.enable
+      && !(withoutSmartd.systemd.services ? smartd)
+      && withoutScrub.systemd.services.smartd.serviceConfig.Restart == "no"
+      && !withoutScrub.services.smartd.autodetect
+      && withoutScrub.services.smartd.defaults.monitored == "-H"
+      && (builtins.head withoutScrub.services.smartd.devices).device == "/dev/nvme0";
     no-unused-kernel-parameters =
       lib.all (
         param: !(lib.hasPrefix "amdgpu.bapm=" param) && !(lib.hasPrefix "selinux=" param)

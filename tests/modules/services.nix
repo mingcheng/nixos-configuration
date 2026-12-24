@@ -72,6 +72,7 @@ let
         };
       };
       services.apcupsd.configText = customUpsConfig;
+      systemd.services.apcupsd.serviceConfig.Restart = "no";
       services.resolved.settings.Resolve = {
         DNS = [ "9.9.9.9" ];
         FallbackDNS = [ "223.5.5.5" ];
@@ -331,8 +332,13 @@ t.check "modules/services" {
     "TIMEOUT 0"
     "NOLOGON disable"
   ];
+  ups-monitor-recovery =
+    config.systemd.services.apcupsd.serviceConfig.Restart == "on-failure"
+    && config.systemd.services.apcupsd.serviceConfig.RestartSec == "10s"
+    && (config.systemd.services.apcupsd-killpower.serviceConfig.Restart or "no") == "no";
   ups-overridable =
     changed.services.apcupsd.configText == customUpsConfig
+    && changed.systemd.services.apcupsd.serviceConfig.Restart == "no"
     && !(disabled.systemd.services ? apcupsd)
     && !(disabled.systemd.services ? apcupsd-killpower);
   bluetooth =

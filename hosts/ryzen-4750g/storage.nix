@@ -39,15 +39,16 @@ in
     extraOptions = lib.mkDefault [ "--savestates=/var/lib/smartd/" ];
   };
 
-  # Scrub the backup disk to detect silent corruption.
+  # Limit automatic scrubs to the backup disk, even if other Btrfs mounts are added.
   services.btrfs.autoScrub = {
-    enable = true;
-    interval = "monthly";
+    enable = lib.mkDefault true;
     fileSystems = [ backupMount ];
   };
 
-  systemd.services = lib.optionalAttrs config.services.smartd.enable {
-    smartd.serviceConfig = {
+  systemd.services.smartd = lib.mkIf config.services.smartd.enable {
+    serviceConfig = {
+      Restart = lib.mkDefault "on-failure";
+      RestartSec = lib.mkDefault "30s";
       StateDirectory = "smartd";
       StateDirectoryMode = "0700";
     };

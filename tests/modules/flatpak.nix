@@ -51,6 +51,12 @@ t.check "modules/flatpak" {
   network-ordering =
     builtins.elem "network-online.target" service.wants
     && builtins.elem "network-online.target" service.after;
+  nonblocking-setup =
+    builtins.elem "multi-user.target" service.wantedBy
+    && builtins.elem "multi-user.target" service.after
+    && builtins.elem "default.target" userService.wantedBy
+    && builtins.elem "default.target" userService.after
+    && builtins.elem "flatpak-flathub.service" updateService.after;
   idempotent-setup =
     t.lib.hasInfix "flatpak remotes --system --columns=name | grep -qxF flathub" service.script
     && t.lib.hasInfix "--if-not-exists" service.script;

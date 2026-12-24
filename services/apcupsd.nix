@@ -12,7 +12,7 @@
 # Last Modified: 2026-12-10 23:12:54
 ##
 
-{ lib, ... }:
+{ config, lib, ... }:
 {
   services.apcupsd = {
     enable = lib.mkDefault true;
@@ -33,5 +33,12 @@
       NISIP 127.0.0.1
       NISPORT 3551
     '';
+  };
+
+  systemd.services.apcupsd = lib.mkIf config.services.apcupsd.enable {
+    serviceConfig = {
+      Restart = lib.mkDefault "on-failure";
+      RestartSec = lib.mkDefault "10s";
+    };
   };
 }

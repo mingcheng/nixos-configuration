@@ -63,6 +63,8 @@ let
       workstation.users = [ "eve" ];
       users.users.eve.isNormalUser = true;
       swapDevices = lib.mkForce [ ];
+      nix.gc.randomizedDelaySec = "0";
+      virtualisation.docker.autoPrune.randomizedDelaySec = "5min";
     }
   ];
   noHostPolicy =
@@ -182,6 +184,21 @@ t.check "modules/workstation" {
     && !(desktop.systemd.services.nix-daemon.environment ? http_proxy)
     && !desktop.programs.nix-ld.enable
     && !(t.hasPackages desktop.users.users.alice.packages [ "cmake" ]);
+  cleanup-timers =
+    lib.all
+      (
+        name:
+        let
+          timer = workstation.systemd.timers.${name}.timerConfig;
+        in
+        timer.Persistent && timer.RandomizedDelaySec == "30min"
+      )
+      [
+        "nix-gc"
+        "docker-prune"
+      ]
+    && workstationDevelop.systemd.timers.nix-gc.timerConfig.RandomizedDelaySec == "0"
+    && workstationDevelop.systemd.timers.docker-prune.timerConfig.RandomizedDelaySec == "5min";
   laptop-services-and-packages =
     laptop.virtualisation.docker.enable
     && laptop.services.adguardhome.enable
