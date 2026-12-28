@@ -16,6 +16,7 @@
 {
   imports = [
     ../system/nixconfig.nix
+    ../system/networking.nix
     ../system/mainland.nix
     ../system/i18n.nix
     ../system/sudo.nix

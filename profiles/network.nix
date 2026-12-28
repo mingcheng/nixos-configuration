@@ -17,7 +17,6 @@
     ./base.nix
 
     ../system/kernel.nix
-    ../system/networking.nix
     ../system/shell_alias.nix
 
     ../services/fstrim.nix

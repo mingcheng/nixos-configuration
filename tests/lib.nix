@@ -170,11 +170,8 @@ let
               ]
               ++ extraNonGlobalPackages
             );
-        # NetworkManager re-enables IPv6 on managed links, so no half-disabled sysctls.
-        ipv6-left-to-networkmanager =
-          config.networking.enableIPv6
-          && !config.boot.kernel.sysctl."net.ipv6.conf.all.disable_ipv6"
-          && !config.boot.kernel.sysctl."net.ipv6.conf.default.disable_ipv6";
+        ipv6-disabled =
+          !config.networking.enableIPv6 && builtins.elem "ipv6.disable=1" config.boot.kernelParams;
         cargo-mirror-link =
           config.systemd.user.tmpfiles.users.mingcheng.rules == [
             "L %h/.cargo/config.toml - - - - /etc/cargo/mainland.toml"

@@ -92,6 +92,11 @@ t.check "modules/workstation" {
   laptop-develop-evaluates = t.validSystem laptopDevelop;
   workstation-evaluates = t.validSystem workstation;
   workstation-develop-evaluates = t.validSystem workstationDevelop;
+  ipv6-disabled =
+    !desktop.networking.enableIPv6
+    && !network.networking.enableIPv6
+    && !laptop.networking.enableIPv6
+    && !workstation.networking.enableIPv6;
   network-profile =
     network.nix.gc.automatic
     && network.boot.kernel.sysctl."net.ipv4.tcp_congestion_control" == "bbr"

@@ -6,9 +6,12 @@
 #
 # http://www.opensource.org/licenses/MIT
 
+{ config, lib, ... }:
 {
   networking = {
-    enableIPv6 = false;
-    useDHCP = true;
+    enableIPv6 = lib.mkDefault false;
+    useDHCP = lib.mkDefault true;
   };
+
+  boot.kernelParams = lib.mkIf (!config.networking.enableIPv6) [ "ipv6.disable=1" ];
 }

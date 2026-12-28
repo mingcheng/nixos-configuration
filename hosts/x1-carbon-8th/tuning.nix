@@ -9,7 +9,7 @@
 # File Created: 1970-01-01 08:00:00
 #
 # Modified By: mingcheng <mingcheng@apache.org>
-# Last Modified: 2026-12-03 16:29:50
+# Last Modified: 2026-12-27 20:11:19
 ##
 
 { lib, ... }:
@@ -17,6 +17,9 @@
   imports = [
     ../../system/zram.nix
   ];
+
+  # Disable ipv6 on this machine.
+  networking.enableIPv6 = lib.mkForce false;
 
   # X1 Carbon Gen 8: i7-10510U (4C/8T, 15 W), 16 GiB RAM, WD SN750 NVMe
   # with F2FS root, UHD GT2, AX201 CNVi Wi-Fi 6, JHL6540 TB3, cAVS/SOF.

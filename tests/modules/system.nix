@@ -19,6 +19,10 @@ let
       hardware.enableRedistributableFirmware = true;
     }
   ];
+  enabledIPv6 = t.eval [
+    ../../system/networking.nix
+    { networking.enableIPv6 = true; }
+  ];
   grub = t.eval [ ../../system/grub.nix ];
   disabledUpgrade = t.eval [
     ../../system/autoupgrade.nix
@@ -105,7 +109,13 @@ t.check "modules/system" {
     && config.boot.kernel.sysctl."net.core.default_qdisc" == "fq";
   kernel-defaults-overridable =
     changed.boot.kernel.sysctl."net.ipv4.tcp_congestion_control" == "cubic";
-  networking = config.networking.useDHCP && !config.networking.enableIPv6;
+  networking =
+    config.networking.useDHCP
+    && !config.networking.enableIPv6
+    && builtins.elem "ipv6.disable=1" config.boot.kernelParams;
+  networking-override =
+    enabledIPv6.networking.enableIPv6
+    && !(builtins.elem "ipv6.disable=1" enabledIPv6.boot.kernelParams);
   hosts_module = lib.all (
     url: builtins.elem (toString (builtins.fetchurl url)) (map toString config.networking.hostFiles)
   ) (import ../../sources.nix).hosts;

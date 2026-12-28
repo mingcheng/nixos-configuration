@@ -60,6 +60,7 @@ let
           dns = {
             bind_hosts = [ "0.0.0.0" ];
             port = 5353;
+            aaaa_disabled = false;
             bootstrap_dns = [ "1.1.1.1" ];
             upstream_dns = [ "https://cloudflare-dns.com/dns-query" ];
             fallback_dns = [
@@ -161,6 +162,7 @@ t.check "modules/services" {
     && adguard.settings.http.address == "127.0.0.1:9527"
     && adguard.settings.dns.bind_hosts == [ "127.0.0.1" ]
     && adguard.settings.dns.port == 53
+    && adguard.settings.dns.aaaa_disabled
     &&
       map (f: f.name) adguard.settings.filters == [
         "AdGuard DNS filter"
@@ -187,6 +189,7 @@ t.check "modules/services" {
     && changed.services.adguardhome.settings.http.address == "127.0.0.1:9527"
     && changed.services.adguardhome.settings.dns.bind_hosts == [ "127.0.0.1" ]
     && changed.services.adguardhome.settings.dns.port == 53
+    && changed.services.adguardhome.settings.dns.aaaa_disabled
     && changed.services.adguardhome.settings.dns.bootstrap_dns == [ "1.1.1.1" ]
     &&
       changed.services.adguardhome.settings.dns.upstream_dns == [

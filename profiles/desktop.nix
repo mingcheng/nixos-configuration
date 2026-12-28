@@ -28,9 +28,6 @@
     ../services/samba-client.nix
   ];
 
-  # NetworkManager re-enables IPv6 on every managed connection whose
-  # ipv6.method is not "disabled", so disable_ipv6 sysctls have no effect here;
-  # use `nmcli connection modify <name> ipv6.method disabled` per connection.
   networking = {
     networkmanager.enable = true;
     nftables.enable = lib.mkDefault true;

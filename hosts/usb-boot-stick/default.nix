@@ -21,7 +21,6 @@
     (modulesPath + "/profiles/all-hardware.nix")
 
     ../../profiles/base.nix
-    ../../system/networking.nix
     ../../packages/kubectl.nix
     ../../packages/git.nix
     ../../packages/nvim.nix

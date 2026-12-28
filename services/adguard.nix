@@ -39,6 +39,7 @@ in
       dns = {
         bind_hosts = lib.mkForce [ localAddress ];
         port = lib.mkForce 53;
+        aaaa_disabled = lib.mkForce true;
         bootstrap_dns = lib.mkDefault [
           "223.5.5.5"
           "223.6.6.6"
